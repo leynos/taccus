@@ -38,6 +38,25 @@ moving? This establishes the request boundary for follow-ups.
   - Success: the bot posts a repository-specific question and recommendation.
     A second delivery clears Crystal while the first turn runs.
 
+### 1.2. Check where sensitive data flows
+
+Can Paralegal analyse Taccus with the compiler that Taccus needs, and catch a
+leak that the tests miss? The answer decides whether the check becomes
+required. See [ADR 0003](adrs/adr-0003-flow-checks-with-paralegal.md). The rest
+of the pilot does not wait for this step.
+
+- [ ] 1.2.1. Try Paralegal on the admission path.
+  - Requires 1.1.1.
+  - Success: the trial records whether Paralegal analyses the production build
+    with the pinned compiler. If it does, a deliberate leak of the webhook
+    secret or a comment into a log fails the check and the correct code passes.
+    If it does not, the ADR records the cause and the check stays off.
+- [ ] 1.2.2. Extend the policies to the agent and decide on the gate.
+  - Requires 1.1.3 and a compatible result from 1.2.1.
+  - Success: the check rejects a credential in the agent's environment and
+    another commenter's text used as an instruction. It fails when a marker is
+    missing. The ADR records whether the check is now required.
+
 ## 2. Revise and hand off the plan (G2, G3)
 
 Idea: an answer after a restart can change the plan without the maintainer

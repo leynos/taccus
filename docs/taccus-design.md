@@ -6,7 +6,9 @@ Crystal's draft OpenAPI contract governs the wire format.[^1]
 [Architecture Decision Record (ADR) 0001](adrs/adr-0001-core-package-and-ports.md)
 proposes the boundary between policy and infrastructure.
 [ADR 0002](adrs/adr-0002-agent-port-and-engines.md) proposes how Taccus
-controls its planning agent. This proposal describes the first deployment. The
+controls its planning agent.
+[ADR 0003](adrs/adr-0003-flow-checks-with-paralegal.md) proposes how to check
+where sensitive data flows. This proposal describes the first deployment. The
 current binary only prints a greeting.
 
 ## 1. Design goal
@@ -400,7 +402,13 @@ _Table 6: Tests at each layer._
 Run one shared contract suite against both the in-memory storage ports and the
 SQLite adapter. Do the same for the agent port, with an in-memory agent and
 each engine. Otherwise the application tests could rely on behaviour that a
-real adapter lacks. Exercise these cases before a controlled pilot.
+real adapter lacks. Check data flow with Paralegal as well. Its policies forbid
+credentials and issue text from reaching a log, credentials from reaching the
+agent, and background text from becoming an instruction. ADR 0003 sets the
+conditions for making the check required. It supports these tests and does not
+replace them.
+
+Exercise these cases before a controlled pilot.
 
 - Split a large data line across reads. Check heartbeats, silence,
   supersession, rejection, lost acknowledgement, and all results in table 4.

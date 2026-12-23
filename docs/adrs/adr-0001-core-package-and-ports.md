@@ -90,6 +90,9 @@ variables, and the system clock. Give `taccus-core` its own `clippy.toml` that
 disallows them. Clippy reads one configuration file per package, so copy the
 root settings into it.
 
+The package split governs imports.
+[ADR 0003](adr-0003-flow-checks-with-paralegal.md) covers where data may flow.
+
 ## Goals and non-goals
 
 - Goals:
