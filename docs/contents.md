@@ -9,7 +9,11 @@
 - [Technical design](taccus-design.md) describes how a mention becomes a
   reviewed execution plan.
 - [ADR 0001: Core package and ports](adrs/adr-0001-core-package-and-ports.md)
-  proposes how policy stays independent of Crystal, GitHub, SQLite, and Codex.
+  proposes how policy stays independent of Crystal, GitHub, SQLite, and the
+  agent.
+- [ADR 0002: Agent port and engines](adrs/adr-0002-agent-port-and-engines.md)
+  proposes one port for the planning agent, with the ACP SDK behind it first
+  and Magitek later.
 - [Roadmap](roadmap.md) sequences the work and its acceptance checks.
 
 ## Project guides

@@ -11,16 +11,16 @@ Proposed.
 ## Context and problem statement
 
 Taccus sits between four systems it does not control: Crystal, GitHub, Codex,
-and the checkout. Crystal's contract is a draft and the Codex command line
-changes often. The rules that matter belong to Taccus. Only the maintainer may
+and the checkout. Crystal's contract is a draft and agent interfaces change
+often. The rules that matter belong to Taccus. Only the maintainer may
 commission work, a repeated delivery starts no second turn, and only an
 approved revision may be published.
 
 The first draft of the [technical design](../taccus-design.md) assigned
 decisions to a domain and protocols to adapters, but named no interfaces
 between them. Several steps would have crossed that line in practice. The
-Crystal consumer would have applied the authorization rules. The Codex runner
-would have written thread identifiers to SQLite. The GitHub publisher would
+Crystal consumer would have applied the authorization rules. The agent runner
+would have written session identifiers to SQLite. The GitHub publisher would
 have read SQLite for its pending work. Where should the boundary run, and what
 keeps it in place?
 

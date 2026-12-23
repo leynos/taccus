@@ -27,8 +27,14 @@ moving? This establishes the request boundary for follow-ups.
     package passes its admission tests without SQLite or a relay, and the
     gates reject a direct filesystem, network, process, or environment call
     added to it.
-- [ ] 1.1.2. Run Astra with the issue, checkout, and applicable skills.
-  - Requires 1.1.1. See [technical design](taccus-design.md) §2 and §§4–6.
+- [ ] 1.1.2. Run a scripted agent through the agent port.
+  - Requires 1.1.1. See [technical design](taccus-design.md) §2.3 and §4.2, and
+    [ADR 0002](adrs/adr-0002-agent-port-and-engines.md).
+  - Success: the in-memory agent and the `acpsdk` engine pass the same contract
+    suite. It covers a resumed session, a missing session, a cancelled turn,
+    and an uncertain one. No ACP or SDK type appears in the core package.
+- [ ] 1.1.3. Run Astra with the issue, checkout, and applicable skills.
+  - Requires 1.1.2. See [technical design](taccus-design.md) §2 and §§4–6.
   - Success: the bot posts a repository-specific question and recommendation.
     A second delivery clears Crystal while the first turn runs.
 
@@ -45,8 +51,8 @@ reviewer who has no access to Codex history.
 Does the plan alone preserve the decision? The handoff test determines whether
 the pilot is complete.
 
-- [ ] 2.1.1. Resume the issue's thread and publish the revised draft.
-  - Requires 1.1.2. See [technical design](taccus-design.md) §2 and §§4–6.
+- [ ] 2.1.1. Resume the issue's session and publish the revised draft.
+  - Requires 1.1.3. See [technical design](taccus-design.md) §2 and §§4–6.
   - Success: the [example](../README.md) survives a restart and a second
     issue. Losing a reply acknowledgement triggers no extra model turn. The
     operator can retry or abandon a held turn without editing the database.
@@ -55,7 +61,27 @@ the pilot is complete.
   - Success: a fresh reviewer can verify the agreed failure case from the
     plan alone. Stale approval and unrelated edits both block publication.
 
-## 3. Deferred extensions
+## 3. Replace the provisional engine (G2)
+
+Idea: a bounded ACP host can replace the SDK without changing how planning
+works.
+
+The pilot does not wait for this phase. It tests the agent port against a
+second real implementation.
+
+### 3.1. Qualify Magitek behind the agent port
+
+Can the engine change without a change to the core or to stored conversations?
+The answer shows whether the port isolates the agent.
+
+- [ ] 3.1.1. Add the `magitek` engine and make it the default.
+  - Requires 2.1.1 and depends on Magitek 4.2.3. See
+    [ADR 0002](adrs/adr-0002-agent-port-and-engines.md).
+  - Success: `magitek` passes the contract suite that `acpsdk` passes. A
+    session opened under `acpsdk` continues under `magitek` after a restart.
+    The change touches no file in the core package.
+
+## 4. Deferred extensions
 
 Idea: the pilot may be sufficient with one worker. No further work is
 scheduled. Revisit [technical design](taccus-design.md) §6 only if queue age

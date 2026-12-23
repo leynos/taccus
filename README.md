@@ -24,7 +24,7 @@ You can come back later and reply:
 
 > @taccus Leave the database unchanged. Include a test for a bad last record.
 
-Taccus resumes that issue's Codex thread and revises the plan. The plan now
+Taccus resumes that issue's Codex session and revises the plan. The plan now
 explains the retry behaviour and how to prove that a failed import writes
 nothing. Other people can contribute context without starting a model turn.
 
@@ -35,15 +35,15 @@ revision needs fresh approval. Taccus never implements the change.
 ## How it fits together
 
 [Crystal](https://github.com/leynos/crystal/pull/7) relays GitHub events to
-Taccus on rohga. Taccus records each request, runs Codex with the repository's
-skills, and posts the final reply as a GitHub App. No process needs to keep a
-model session open while you think.
+Taccus on rohga. Taccus records each request, runs Codex over the Agent Client
+Protocol with the repository's skills, and posts the final reply as a GitHub
+App. No process needs to keep a model session open while you think.
 
 ## Documentation
 
 - [Terms of reference](docs/terms-of-reference.md) define who can commission
   a plan and what makes it useful.
-- [Technical design](docs/taccus-design.md) covers delivery, thread recovery,
+- [Technical design](docs/taccus-design.md) covers delivery, session recovery,
   and publication.
 - [Roadmap](docs/roadmap.md) tracks the first working conversation and handoff.
 - [Documentation contents](docs/contents.md), [user guide](docs/users-guide.md),
