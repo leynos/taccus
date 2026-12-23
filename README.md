@@ -1,8 +1,8 @@
 # Taccus
 
-Taccus is a planning agent for GitHub issues. Mention `@taccus` to ask for
-an execution plan (ExecPlan), answer its questions in the same issue, and
-hand the resulting plan to someone who has never seen the conversation.
+Taccus is a planning agent for GitHub issues. Mention `@taccus` to ask for an
+execution plan (ExecPlan), answer its questions in the same issue, and hand the
+resulting plan to someone who has never seen the conversation.
 
 **Status: design proposal.** The Rust executable currently prints a greeting.
 The following exchange illustrates the intended behaviour.
@@ -29,15 +29,15 @@ explains the retry behaviour and how to prove that a failed import writes
 nothing. Other people can contribute context without starting a model turn.
 
 Review the plan in the issue. Reply with `@taccus approve` to accept the
-current draft, then `@taccus publish` to request a planning pull request.
-A revision needs fresh approval. Taccus never implements the change.
+current draft, then `@taccus publish` to request a planning pull request. A
+revision needs fresh approval. Taccus never implements the change.
 
 ## How it fits together
 
 [Crystal](https://github.com/leynos/crystal/pull/7) relays GitHub events to
 Taccus on rohga. Taccus records each request, runs Codex with the repository's
-skills, and posts the final reply as a GitHub App. No process needs to keep
-a model session open while you think.
+skills, and posts the final reply as a GitHub App. No process needs to keep a
+model session open while you think.
 
 ## Documentation
 

@@ -1,23 +1,23 @@
 # Taccus roadmap
 
-The [terms of reference](terms-of-reference.md) set three goals. This
-roadmap follows Goals, Ideas, Steps, and Tasks (GIST). Each phase tests
-one idea, each step answers a question, and each task has an observable
-result. The [technical design](taccus-design.md) defines the proposed
-behaviour. The sequence makes no date commitments.
+The [terms of reference](terms-of-reference.md) set three goals. This roadmap
+follows Goals, Ideas, Steps, and Tasks (GIST). Each phase tests one idea, each
+step answers a question, and each task has an observable result. The
+[technical design](taccus-design.md) defines the proposed behaviour. The
+sequence makes no date commitments.
 
 ## 1. Answer a planning request (G1)
 
 Idea: a maintainer can resolve a real ambiguity without leaving the issue.
 
-Start with one repository and one worker. The first reply exercises the
-whole route from [Crystal](https://github.com/leynos/crystal/pull/7)
-to the maintainer.
+Start with one repository and one worker. The first reply exercises the whole
+route from [Crystal](https://github.com/leynos/crystal/pull/7) to the
+maintainer.
 
 ### 1.1. Get a useful answer on the original issue
 
-Can a verified mention produce a specific question while other deliveries
-keep moving? This establishes the request boundary for follow-ups.
+Can a verified mention produce a specific question while other deliveries keep
+moving? This establishes the request boundary for follow-ups.
 
 - [ ] 1.1.1. Accept a signed mention into the local inbox.
   - See [technical design](taccus-design.md) §§2–3 and §6.
@@ -38,8 +38,8 @@ reviewer who has no access to Codex history.
 
 ### 2.1. Carry a decision through to review
 
-Does the plan alone preserve the decision? The handoff test determines
-whether the pilot is complete.
+Does the plan alone preserve the decision? The handoff test determines whether
+the pilot is complete.
 
 - [ ] 2.1.1. Resume the issue's thread and publish the revised draft.
   - Requires 1.1.2. See [technical design](taccus-design.md) §§4–6.
@@ -53,5 +53,5 @@ whether the pilot is complete.
 ## 3. Deferred extensions
 
 Idea: the pilot may be sufficient with one worker. No further work is
-scheduled. Revisit [technical design](taccus-design.md) §6 only if queue
-age shows that unrelated requests routinely delay planning.
+scheduled. Revisit [technical design](taccus-design.md) §6 only if queue age
+shows that unrelated requests routinely delay planning.

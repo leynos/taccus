@@ -7,10 +7,10 @@ and [roadmap](roadmap.md).
 ## 1. Background and motivation
 
 A maintainer can settle a design question in a GitHub issue from a phone.
-Today, continuing that work in a planning session on rohga means finding
-the session, transferring the decision, and reporting back. A later reader
-may find the original proposal in the plan and the correction only in a
-comment. The cost falls on whoever implements the wrong version.
+Today, continuing that work in a planning session on rohga means finding the
+session, transferring the decision, and reporting back. A later reader may find
+the original proposal in the plan and the correction only in a comment. The
+cost falls on whoever implements the wrong version.
 
 df12 already has a common planning practice and a proposed route for issue
 events to reach rohga.[^1][^2] The missing piece is continuity between a
@@ -19,20 +19,20 @@ question in the issue and the plan that depends on its answer.
 ## 2. Domain
 
 An **ExecPlan** is a living execution plan that a newcomer can follow using
-only the repository and the plan. It records decisions, constraints, work,
-and observable evidence of success.[^1] A **planning conversation** covers
-one issue, including corrections made between visits. A **handoff** occurs
-when another person or agent can take up the work without private session
-history. These terms form the initial project glossary.
+only the repository and the plan. It records decisions, constraints, work, and
+observable evidence of success.[^1] A **planning conversation** covers one
+issue, including corrections made between visits. A **handoff** occurs when
+another person or agent can take up the work without private session history.
+These terms form the initial project glossary.
 
 ## 3. Market context
 
 The immediate alternative is to run Codex manually and copy each decision
 between the issue and the plan. GitHub Copilot also accepts issue assignments
-and opens a pull request.[^3] Here the maintainer may still be deciding
-whether a change belongs in the repository. A useful outcome can be a
-well-founded question or a decision to abandon the proposal before anyone
-opens a branch for review.
+and opens a pull request.[^3] Here the maintainer may still be deciding whether
+a change belongs in the repository. A useful outcome can be a well-founded
+question or a decision to abandon the proposal before anyone opens a branch for
+review.
 
 ## 4. Users and stakeholders
 
@@ -48,8 +48,8 @@ _Table 1: Participants in a planning conversation._
 
 ## 5. Job to be done
 
-When an issue needs a decision before implementation, the maintainer wants
-to resolve it where the team already discusses the work, so that the next
+When an issue needs a decision before implementation, the maintainer wants to
+resolve it where the team already discusses the work, so that the next
 implementer can act on the agreed scope without reopening the debate.
 
 ## 6. Scope
@@ -82,40 +82,42 @@ implementer can act on the agreed scope without reopening the debate.
   revision. Another issue retains its own decisions.
 - **Handoff outcome (G3).** Give a fresh reviewer the checkout and plan.
   They can name the agreed behaviour, excluded work, failure case, and
-  acceptance check without consulting the planner. The planning change
-  contains only the requested documentation.
+  acceptance check without consulting the planner. The planning change contains
+  only the requested documentation.
 
 ## 8. Constraints and assumptions
 
 ### 8.1. Hard constraints
 
-Only the designated maintainer may invoke Taccus. Discussion can inform a
-plan without conferring authority. A reply must stay within the visibility
-of its destination. Approval of a plan grants no implementation authority.
+Only the designated maintainer may invoke Taccus. Discussion can inform a plan
+without conferring authority. A reply must stay within the visibility of its
+destination. Approval of a plan grants no implementation authority.
 
 ### 8.2. Assumptions
 
-One maintainer and one planning conversation per issue suffice for the
-initial deployment. The maintainer can grant repository access on rohga
-and review a draft before publication as a pull request.
+One maintainer and one planning conversation per issue suffice for the initial
+deployment. The maintainer can grant repository access on rohga and review a
+draft before publication as a pull request.
 
 ### 8.3. Dependencies
 
-The pilot depends on Crystal, GitHub issue access, a resumable planning
-agent on rohga, and the repository's applicable skills. A change to the
-draft Crystal contract requires a compatibility check before rollout.
+The pilot depends on Crystal, GitHub issue access, a resumable planning agent
+on rohga, and the repository's applicable skills. A change to the draft Crystal
+contract requires a compatibility check before rollout.
 
 ## 9. Open questions
 
-Which Concordat record should supply the ecosystem set for a mixed
-repository? Before enabling automatic selection, the operator and maintainer
-should verify the source against one single-ecosystem repository and one
-mixed repository. An explicit operator mapping suffices for the pilot.
+Which Concordat record should supply the ecosystem set for a mixed repository?
+Before enabling automatic selection, the operator and maintainer should verify
+the source against one single-ecosystem repository and one mixed repository. An
+explicit operator mapping suffices for the pilot.
 
 ## References
 
 Sources consulted on 23 December 2026.
 
-[^1]: df12, [ExecPlan requirements](https://github.com/leynos/agent-helper-scripts/blob/fa0996b22352d4632dc4dba6006a08ddef1b78f5/skills/execplans/SKILL.md).
+[^1]: df12,
+      [ExecPlan requirements](https://github.com/leynos/agent-helper-scripts/blob/fa0996b22352d4632dc4dba6006a08ddef1b78f5/skills/execplans/SKILL.md).
 [^2]: df12, [Crystal relay proposal](https://github.com/leynos/crystal/pull/7).
-[^3]: GitHub, [starting a Copilot task](https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/kick-off-a-task).
+[^3]: GitHub,
+      [starting a Copilot task](https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/kick-off-a-task).
