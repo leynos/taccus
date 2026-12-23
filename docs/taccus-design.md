@@ -7,8 +7,10 @@ Crystal's draft OpenAPI contract governs the wire format.[^1]
 records the boundary between policy and infrastructure.
 [ADR 0002](adrs/adr-0002-agent-port-and-engines.md) records how Taccus controls
 its planning agent. [ADR 0003](adrs/adr-0003-flow-checks-with-paralegal.md)
-records how to check where sensitive data flows. This proposal describes the
-first deployment. The current binary only prints a greeting.
+records how to check where sensitive data flows.
+[ADR 0004](adrs/adr-0004-single-service-with-sqlite.md) records the
+single-service, SQLite-backed deployment. This proposal describes the first
+deployment. The current binary only prints a greeting.
 
 ## 1. Design goal
 
@@ -33,6 +35,8 @@ each reply, including a question that may take days to answer.
 
 A local database lets the consumer record a receipt and enqueue its work in one
 transaction. No transaction spans a network request or a model turn.
+[ADR 0004](adrs/adr-0004-single-service-with-sqlite.md) records this deployment
+shape and its alternatives.
 
 Three terms distinguish the units of work. A _receipt_ represents one delivery
 that Crystal accepted. A _request_ represents one authorized GitHub comment. A
@@ -305,8 +309,17 @@ a question waits. Every engine follows these rules.
 
 A process module inside the agent adapter owns the child and gives the engine
 its byte streams. Both engines share it, and neither starts a process itself.
-Start the child with an explicit environment and a permission profile that
-denies access to the service's credentials. Test that denial from inside a turn.
+Run the child in a read-restricted sandbox. Start it in a new mount and user
+namespace whose filesystem view contains only the worktree, the staging
+directory, the installed skills, Codex state, and the runtime it needs. Do not
+mount the service's state directory, configuration, Crystal certificate and
+key, webhook secret, or GitHub App key, so the child cannot read them. Give the
+child a scrubbed environment built from an explicit allowlist. It excludes
+those credentials, the SQLite path, and the service's systemd credentials, and
+sets only the values Codex needs, including its own model credential. The Codex
+permission profile enforces the child's read and write limits independently.
+Test the denial from inside a turn by attempting to read each service
+credential path and environment variable.
 
 The composition root selects the engine from configuration. A change takes
 effect at the next turn and never during a running or held one. Record the
@@ -420,6 +433,17 @@ credentials and issue text from reaching a log, credentials from reaching the
 agent, and background text from becoming an instruction. ADR 0003 sets the
 conditions for making the check required. It supports these tests and does not
 replace them.
+
+Use property-based tests for the rules that constrain sequences of events.
+Generate sequences of draft, revision, approval, and publication events, and
+assert that approval applies only to the latest reviewed revision and that any
+material revision invalidates it. Generate duplicate and reordered deliveries,
+and assert that each receipt and comment identity yields one request and the
+required acknowledgements. These tests cover the approval rules in §5 and the
+replay rules in §3. A bounded model checker such as `kani` or a proof such as
+`verus` is required only if one of these rules becomes a formal lemma;
+otherwise the property-based tests suffice for the pilot. The scripted cases
+below complement them and do not replace them.
 
 Exercise these cases before a controlled pilot.
 
