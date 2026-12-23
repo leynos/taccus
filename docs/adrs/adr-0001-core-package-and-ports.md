@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed.
+Accepted on 2026-12-23. The domain, use cases, and ports live in `taccus-core`.
+Adapters and the composition root live in `taccus`.
 
 ## Date
 
@@ -62,7 +63,7 @@ with one worker.
 
 _Table 1: What enforces each rule._
 
-## Decision outcome / proposed direction
+## Decision outcome
 
 Adopt option B. It enforces the boundary that protects the authorization and
 approval rules, and adds one manifest.
@@ -129,10 +130,6 @@ The package split governs imports.
   [technical design](../taccus-design.md#6-verification-and-operation) guards
   against this.
 - The two `clippy.toml` files can drift apart.
-
-## Outstanding decisions
-
-- The maintainer has yet to accept the package split.
 
 [^1]: Whitaker,
       [roadmap task 12.2.1](https://github.com/leynos/whitaker/blob/4f1f8ceb4ad5f2e4ba1805bf2a175771f2999847/docs/roadmap.md)

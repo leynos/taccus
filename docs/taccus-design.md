@@ -4,10 +4,10 @@ Draft v0.1, 23 December 2026. For maintainers and operators of the planning
 agent on rohga. The [terms of reference](terms-of-reference.md) govern scope.
 Crystal's draft OpenAPI contract governs the wire format.[^1]
 [Architecture Decision Record (ADR) 0001](adrs/adr-0001-core-package-and-ports.md)
-proposes the boundary between policy and infrastructure.
+records the boundary between policy and infrastructure.
 [ADR 0002](adrs/adr-0002-agent-port-and-engines.md) records how Taccus controls
 its planning agent. [ADR 0003](adrs/adr-0003-flow-checks-with-paralegal.md)
-proposes how to check where sensitive data flows. This proposal describes the
+records how to check where sensitive data flows. This proposal describes the
 first deployment. The current binary only prints a greeting.
 
 ## 1. Design goal
@@ -78,6 +78,19 @@ own conversation only. The operator command is a subcommand of the same binary.
 Without it, clearing a hold would mean editing SQLite by hand and bypassing the
 transition rules.
 
+Two steps must never run early, so the core makes each depend on a value that
+only the step before it can produce.
+
+- `Settled` names one receipt. Only `AdmitDelivery` creates it, after the
+  ledger commits. The consumer cannot send an acknowledgement without it.
+- `SavedSession` names one agent session. Only the core creates it, after
+  `Conversations` saves the identifier. `AgentPort` cannot run a turn without
+  it.
+
+Neither has a public constructor or can be loaded from storage, so code that
+skips the earlier step does not compile. The contract suite in §6 checks that
+the adapter really committed before it reported success.
+
 ### 2.3. Ports
 
 The core defines each port in its own vocabulary. An adapter implements it.
@@ -92,7 +105,7 @@ The core defines each port in its own vocabulary. An adapter implements it.
 | `PlanningPullRequests` | Create or find the issue's planning pull request from an approved plan.                                                                                                                                 | GitHub                  |
 | `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                               | Git, files              |
 | `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                            | Skill files and mapping |
-| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in it within a budget and return one outcome (§4.2).                                                                             | ACP engine              |
+| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in a `SavedSession` within a budget and return one outcome (§4.2).                                                               | ACP engine              |
 | `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                            | System clock            |
 
 _Table 3: Ports that the core requires._
@@ -257,12 +270,13 @@ The port has two operations.
 
 1. _Open_ a session in a given worktree, either new or continuing a stored one.
    It returns the session identifier, or reports that the stored session is
-   missing. `ProcessNextRequest` saves the identifier before it sends a prompt.
-   A crash in between leaves an unused session and starts no turn.
-2. _Run_ one turn with a prompt and a budget. It returns the final reply, or
-   the reason that the agent stopped without one. An interruption after the
-   prompt may have been sent reports `Uncertain`. A failure before that point
-   reports `Unavailable` or `Rejected`.
+   missing. `ProcessNextRequest` saves the identifier, new or not, and obtains a
+   `SavedSession`. A crash in between leaves an unused session and starts no
+   turn.
+2. _Run_ one turn with a `SavedSession`, a prompt, and a budget. It returns the
+   final reply, or the reason that the agent stopped without one. An
+   interruption after the prompt may have been sent reports `Uncertain`. A
+   failure before that point reports `Unavailable` or `Rejected`.
 
 Codex speaks ACP through the `codex-acp` agent server.[^10] The adapter runs
 one server process for each turn and stops it afterwards, so nothing runs while

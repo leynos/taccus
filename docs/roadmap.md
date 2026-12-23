@@ -23,7 +23,8 @@ moving? This establishes the request boundary for follow-ups.
   - See [technical design](taccus-design.md) §§2–3 and §6, and
     [ADR 0001](adrs/adr-0001-core-package-and-ports.md).
   - Success: replay across a restart leaves one request. Ignored comments
-    advance the stream. A failed commit sends no acknowledgement. The core
+    advance the stream. A failed commit sends no acknowledgement. Code
+    that acknowledges without a `Settled` value does not compile. The core
     package passes its admission tests without SQLite or a relay, and the
     gates reject a direct filesystem, network, process, or environment call
     added to it.
@@ -93,10 +94,11 @@ project delivers.
 ### 3.1. Qualify Magitek behind the agent port
 
 Can the engine change without a change to the core or to stored conversations?
-The answer shows whether the port isolates the agent.
+The answer shows whether the port isolates the agent. Magitek's work waits in
+turn on Wireframe, so `acpsdk` may serve for some time.
 
 - [ ] 3.1.1. Add the `magitek` engine and make it the default.
-  - Requires 2.1.1 and depends on Magitek 4.2.3. See
+  - Requires 2.1.1 and depends on Magitek 3.3.2. See
     [ADR 0002](adrs/adr-0002-agent-port-and-engines.md).
   - Success: `magitek` passes the contract suite that `acpsdk` passes. A
     session opened under `acpsdk` continues under `magitek` after a restart.

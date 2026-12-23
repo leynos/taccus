@@ -100,9 +100,10 @@ reattach to it.
 1. Define the port, an in-memory agent, and the contract suite. Add the
    `acpsdk` engine and test it against a scripted ACP agent.
 2. Connect the engine to `codex-acp` and verify session recovery on rohga.
-3. Add the `magitek` engine once Magitek has qualified its host integration.
-   Run the same suite, continue a session that `acpsdk` opened, and then change
-   the default. Remove `acpsdk` when nothing depends on it.
+3. Add the `magitek` engine once Magitek completes its host-capability and
+   lifecycle qualification. Run the same suite, continue a session that
+   `acpsdk` opened, and then change the default. Remove `acpsdk` when nothing
+   depends on it.
 
 The [roadmap](../roadmap.md) assigns these to tasks 1.1.2, 1.1.3, and 3.1.1.
 
