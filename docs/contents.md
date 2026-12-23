@@ -8,6 +8,8 @@
   scope, and success criteria.
 - [Technical design](taccus-design.md) describes how a mention becomes a
   reviewed execution plan.
+- [ADR 0001: Core package and ports](adrs/adr-0001-core-package-and-ports.md)
+  proposes how policy stays independent of Crystal, GitHub, SQLite, and Codex.
 - [Roadmap](roadmap.md) sequences the work and its acceptance checks.
 
 ## Project guides

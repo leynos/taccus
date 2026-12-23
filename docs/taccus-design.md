@@ -2,7 +2,9 @@
 
 Draft v0.1, 23 December 2026. For maintainers and operators of the planning
 agent on rohga. The [terms of reference](terms-of-reference.md) govern scope.
-Crystal's draft OpenAPI contract governs the wire format.[^1] This proposal
+Crystal's draft OpenAPI contract governs the wire format.[^1]
+[Architecture Decision Record (ADR) 0001](adrs/adr-0001-core-package-and-ports.md)
+proposes the boundary between policy and infrastructure. This proposal
 describes the first deployment. The current binary only prints a greeting.
 
 ## 1. Design goal
@@ -26,16 +28,93 @@ worker run independently. A single worker suffices initially. It processes one
 turn at a time and releases the slot after each reply, including a question
 that may take days to answer.
 
-The domain decides which comments count, which conversation owns a turn, and
-whether a plan may leave the worktree. Adapters handle Crystal, SQLite, GitHub,
-the checkout, skill discovery, and Codex. A local database lets the consumer
-record a receipt and enqueue its work in one transaction. No transaction spans
-a network request or a model turn.
+A local database lets the consumer record a receipt and enqueue its work in one
+transaction. No transaction spans a network request or a model turn.
 
 Three terms distinguish the units of work. A _receipt_ represents one delivery
 that Crystal accepted. A _request_ represents one authorized GitHub comment. A
 _turn_ represents the planner's response to that request. A conversation can
 accumulate many turns in one Codex thread.
+
+### 2.1. The boundary
+
+Policy lives in a core package. Everything that speaks a protocol lives outside
+it and depends inwards. ADR 0001 gives the reasons and the package split.
+
+| Layer            | Owns                                                                                                                                      | May depend on          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Domain           | Authorization, mention grammar, conversation and approval state, skill selection, acceptance of plan changes, and the meaning of a retry. | Nothing outside itself |
+| Application      | The use cases in table 2 and the port traits in table 3.                                                                                  | Domain                 |
+| Adapters         | Crystal, SQLite, GitHub, Git, the skill catalogue, Codex, and the operator command. Translation, credentials, and transport timing.       | Application and domain |
+| Composition root | Configuration, construction, task supervision, and shutdown.                                                                              | All of the above       |
+
+_Table 1: Layers and the direction of dependency._
+
+Domain and application code never see JSON, HTTP status codes, SQL, process
+handles, or credentials. An adapter never calls another adapter. If two
+adapters must act in sequence, a use case calls each in turn. Thread
+identifiers, receipt identifiers, and worktree locations cross the core as
+opaque values that it stores and compares without parsing.
+
+### 2.2. Use cases
+
+Each inbound adapter calls one use case and translates the result.
+
+| Use case             | Called by                       | Result                                                                                    |
+| -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `AdmitDelivery`      | Crystal consumer                | `Settled` once the disposition is durable. An error means that no acknowledgement is due. |
+| `ProcessNextRequest` | Worker                          | Completes, pauses, or holds one request. Approval and publication requests start no turn. |
+| `DeliverReplies`     | Publisher                       | Posts pending reply parts in order and records each outcome.                              |
+| `RecoverInterrupted` | Composition root, before intake | Holds each turn that a previous process left running.                                     |
+| `ResolveHeldWork`    | Operator command                | Retries or abandons one held turn, reply part, or pull request. Records the decision.     |
+
+_Table 2: Use cases that drive the core._
+
+_Held_ work has an uncertain outcome and waits for the operator. It blocks its
+own conversation only. The operator command is a subcommand of the same binary.
+Without it, clearing a hold would mean editing SQLite by hand and bypassing the
+transition rules.
+
+### 2.3. Ports
+
+The core defines each port in its own vocabulary. An adapter implements it.
+
+| Port                   | Promise to the core                                                                                                                                                                                        | Adapter                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `IntakeLedger`         | Record a receipt, its disposition, and any new request as one atomic operation. Report a known receipt or an existing request.                                                                             | SQLite                  |
+| `Conversations`        | Load a conversation and claim its next request. Save a thread identifier or approval. Commit a turn's revision, reply parts, and request state as one atomic operation. Pause, hold, or release a request. | SQLite                  |
+| `Outbox`               | Return the next pending reply part. Record it as posted or held. Release or abandon a held part.                                                                                                           | SQLite                  |
+| `IssueDiscussion`      | Return the issue body and the comments through a given comment, each with its author.                                                                                                                      | GitHub                  |
+| `ReplyChannel`         | Post one part with its marker. Find an earlier post by marker.                                                                                                                                             | GitHub                  |
+| `PlanningPullRequests` | Create or find the issue's planning pull request from an approved plan.                                                                                                                                    | GitHub                  |
+| `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                                  | Git, files              |
+| `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                               | Skill files and mapping |
+| `Planner`              | Start or resume a thread within a budget. Yield the thread identifier when it arrives, then one final outcome.                                                                                             | Codex                   |
+| `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                               | System clock            |
+
+_Table 3: Ports that the core requires._
+
+One SQLite adapter implements the three storage ports. They stay separate
+because the consumer, worker, and publisher need different operations. Each
+atomic group is a single method, so no transaction handle appears in a
+signature. Splitting storage into one repository per table would lose that
+guarantee.
+
+A port reports failure by what the caller may do next:
+
+- `Unavailable`: nothing happened. The use case may retry with backoff.
+- `Rejected`: the request can never succeed as given. Report it.
+- `Uncertain`: an external effect may have happened. Reconcile it first, and
+  hold the work if that fails. Reads never return this.
+
+Adapters attach a diagnostic for logs, stripped of credentials and issue text.
+They do not retry writes, because the use case decides whether a repeat is
+safe. The Crystal consumer owns reconnection and repeated acknowledgement
+because those belong to Crystal's protocol.
+
+Structured logging, SSE parsing, signature checks, HTTP clients, and process
+control need no port. They stay inside the adapter that uses them. Add a port
+only when a use case needs a new external capability.
 
 ## 3. Receiving a request
 
@@ -60,12 +139,16 @@ certificate and key outside planning worktrees.
    so an operator can resolve the contract mismatch.
 3. Decode standard padded `body_base64`. Verify `signature_256` over those
    exact bytes with the webhook secret before parsing the GitHub body.[^2]
-   Treat headers as routing hints. Verify the payload shape and identities
-   independently. Keep credentials out of Codex and logs.
-4. Commit the disposition and any new request together (§3.3). Only then
-   send `POST /v1/receipts/{receipt_id}/ack` over mTLS. Crystal offers one
-   outstanding delivery and ignores `Last-Event-ID`. Waiting for inference here
-   would stall the entire stream.
+   Treat headers as routing hints. Verify the payload shape independently. Keep
+   credentials out of Codex and logs.
+4. Translate the payload into a delivery and pass it to `AdmitDelivery`. A
+   delivery holds the receipt identifier, the GitHub delivery identifier, and
+   either a new comment, an unsupported event, or malformed content. The GitHub
+   JSON goes no further than this adapter.
+5. Send `POST /v1/receipts/{receipt_id}/ack` over mTLS only when
+   `AdmitDelivery` returns `Settled`. That result follows the commit in §3.3.
+   Crystal offers one outstanding delivery and ignores `Last-Event-ID`. Waiting
+   for inference here would stall the entire stream.
 
 The consumer handles acknowledgement responses as follows.[^1]
 
@@ -76,33 +159,43 @@ The consumer handles acknowledgement responses as follows.[^1]
 | `400`                  | Stop and report the invalid receipt identifier.                                          |
 | `503` or lost response | Retry the same acknowledgement with backoff. Reconnect on stream loss and handle replay. |
 
-_Table 1: Outcomes of a Crystal acknowledgement._
+_Table 4: Outcomes of a Crystal acknowledgement._
 
 Use a separate connection for acknowledgements if the stream occupies the first
 connection. Retry an unavailable stream on `503`. A local commit failure leaves
 the receipt outstanding. Pause intake and alert on persistent failure. A
 signature failure also stops intake pending a secret check. Neither failure
-starts a turn. Record a permanent rejection for malformed signed JSON with a
-valid receipt, then acknowledge it to free the queue.
+starts a turn. Signed JSON that fails to parse still reaches `AdmitDelivery` as
+malformed content if its receipt is valid. The use case records a permanent
+rejection, and the consumer acknowledges it to free the queue.
 
 ### 3.2. Authorization
 
-Accept only `issue_comment` events with action `created` on an allowed
-installation and repository.[^3] Reject pull requests, bots, edits, and
-deletions. Both `sender.id` and `comment.user.id` must match the configured
-numeric maintainer ID. The issue author need not be the maintainer.
+The consumer checks that a delivery is authentic. The domain decides whether
+its author may commission work. The consumer maps an `issue_comment` event with
+action `created` to a new comment and any other event, including an edit or
+deletion, to an unsupported event.[^3] It copies the identities and the pull
+request and bot flags without judging them.
+
+Accept only a new comment on an allowed installation and repository. Reject
+pull requests and bots. Both `sender.id` and `comment.user.id` must match the
+configured numeric maintainer ID. The issue author need not be the maintainer.
 
 Require the literal token `@taccus` at the start of the raw comment, followed
 by whitespace and a non-empty instruction. A quote, fenced example, mid-line
-mention, or longer handle cannot trigger a turn. Record ignored deliveries
-without retaining the prose, then acknowledge them. A new comment is the way to
-correct an instruction. Editing a comment never replays it.
+mention, or longer handle cannot trigger a turn. The domain parses the
+instruction once into a planning request, an approval, or a publication request
+(§5). Record ignored deliveries without retaining the prose, then acknowledge
+them. A new comment is the way to correct an instruction. Editing a comment
+never replays it.
 
 ### 3.3. Identity and persistence
 
 Use a persistent local SQLite database with full synchronization. Admit work in
 Crystal acceptance order. Enforce uniqueness in the database so a restart
-between commit and acknowledgement cannot enqueue a second turn.
+between commit and acknowledgement cannot enqueue a second turn. The adapter
+reports a violated key as an existing request, and the core never sees a
+constraint error.
 
 | Key                          | Meaning and stored state                                                                        |
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -111,7 +204,7 @@ between commit and acknowledgement cannot enqueue a second turn.
 | Repository ID and comment ID | Unique request. Keep the source link, instruction, issue ID, queue order, and processing state. |
 | Repository ID and issue ID   | Conversation. Keep thread ID, worktree, base commit, plan path, revision, and review state.     |
 
-_Table 2: Durable identities on rohga._
+_Table 5: Durable identities on rohga._
 
 A repeated receipt needs another acknowledgement. A fresh receipt for an
 existing comment needs its own disposition and acknowledgement. Neither creates
@@ -132,7 +225,9 @@ conflicts with the existing draft before changing its assumptions.
 
 Give Astra the same repository visibility for research as other agents on
 rohga, subject to the destination's disclosure policy. Separate the verified
-instruction from attributed background material. A quoted request or text in a
+instruction from attributed background material. Give the two distinct types,
+and create an instruction only through the authorization check in §3.2. Text
+from `IssueDiscussion` is always background. A quoted request or text in a
 linked issue cannot authorize an action. If essential context exceeds the
 configured input budget, name the omission and ask for a narrower scope.
 
@@ -140,28 +235,33 @@ Every turn loads the applicable `AGENTS.md` guidance and the trusted `execplans`
 skill.[^4] Resolve the repository's Concordat ecosystems through an
 operator-maintained mapping for the pilot. Take the union of the listed skill
 sets, remove duplicates, and use stable ordering. For example, a Rust library
-with Python bindings may need both sets. Resolve names only from the installed
+with Python bindings may need both sets. `SkillCatalogue` supplies the facts
+and the domain performs this selection. Resolve names only from the installed
 skill catalogue. Report missing required skills or unknown mappings on the
-issue and pause that request. Record the resolved set for diagnosis. The
-[open question](terms-of-reference.md#9-open-questions) concerns where to
-obtain this mapping automatically.
+issue, through the outbox, and pause that request. Record the resolved set for
+diagnosis. The [open question](terms-of-reference.md#9-open-questions) concerns
+where to obtain this mapping automatically.
 
 ### 4.2. Thread ownership and recovery
 
 Use the configured Codex 6.3 Astra profile. Verify the actual model selection
 and session behaviour against the installed CLI on rohga before rollout. Start
-with `codex exec --json`, capture the thread identifier as soon as it arrives,
-and persist it against the conversation. Subsequent turns use
-`codex exec resume` with that explicit identifier.[^5] Selecting the most
-recent session could answer an entirely different issue.
+with `codex exec --json`, and have the `Planner` adapter yield the thread
+identifier as soon as it arrives. `ProcessNextRequest` persists it against the
+conversation before it waits for the final outcome. The Codex adapter has no
+access to storage. Subsequent turns use `codex exec resume` with that explicit
+identifier.[^5] Selecting the most recent session could answer an entirely
+different issue.
 
 Run under the same service identity with persistent Codex state. Supply issue
 text as data via standard input. Bound output bytes and elapsed time, including
-child termination and cleanup. Release the worker after recording the result.
-An interrupted turn with an uncertain outcome needs inspection before retry. A
-missing thread requires a replacement using the last saved plan, issue
-discussion, and recorded decisions. Tell the maintainer when this happens.
-Never silently attach another issue's session.
+child termination and cleanup. The use case passes the budget and the adapter
+enforces it. The final outcome is a finished reply or a missing thread. An
+interruption after launch reports `Uncertain`. Release the worker after
+recording the result. Hold an interrupted turn until the operator resolves it
+(§2.2). A missing thread requires a replacement using the last saved plan,
+issue discussion, and recorded decisions. Tell the maintainer when this
+happens. Never silently attach another issue's session.
 
 ### 4.3. The planning instruction
 
@@ -177,23 +277,29 @@ write limits independently.
 > a Markdown reply suitable for the originating issue. Stop at planning.
 
 The launcher permits research and edits to the designated plan only. Keep
-GitHub write credentials in the publisher. Use a staging directory for model
-output and validate the resulting path and diff before copying a plan into the
-worktree. Reject symlinks, path escapes, and unrelated changes.
+GitHub write credentials in the GitHub adapter. Use a staging directory for
+model output. `Workspaces` lists every staged change with its repository path
+and file kind, and never follows a symlink. The domain accepts the change only
+if it is one regular file at the designated plan path. Any symlink, path
+escape, or unrelated change rejects the whole output. Store the accepted
+revision, then copy it into the worktree. The stored text is authoritative, so
+the next turn restores the copy if a crash separates the two.
 
 ## 5. Review and publication
 
-Save the final reply and plan revision before contacting GitHub. Post only the
-final response to the originating issue as the installation's bot.[^6] A
+Save the final reply and plan revision before contacting GitHub. The worker
+writes them through `Conversations`. The publisher reads them later through
+`Outbox`, so the two share stored state and never call each other. Post only
+the final response to the originating issue as the installation's bot.[^6] A
 question ends the turn. A draft includes the reviewable plan in the issue,
-split at section boundaries if necessary. Give each part a stable marker
-derived from the request and part number. Keep an ordered list of pending parts
-and returned comment IDs in SQLite.
+split at section boundaries if necessary. The domain splits the reply and gives
+each part a stable marker derived from the request and part number. Keep an
+ordered list of pending parts and returned comment IDs in SQLite.
 
 After an ambiguous write, check the bot's own comments for the marker before
-retrying. If the result remains uncertain, flag it for inspection. A retry of
-publication must never rerun Astra. This provides local request deduplication
-without claiming exactly-once writes to an external service.
+retrying. If the result remains uncertain, hold the part for the operator. A
+retry of publication must never rerun Astra. This provides local request
+deduplication without claiming exactly-once writes to an external service.
 
 Bind approval to the revision the maintainer reviewed. Any material revision
 invalidates it. For the pilot, accept `@taccus approve` for the latest visible
@@ -202,22 +308,32 @@ cannot approve an unseen revision. Check that the final draft comment precedes
 the approval and that no revision intervened. Report ambiguous intent as a
 question. Free-form planning discussion remains available.
 
-On publication, check the base for relevant drift and pause for review if it
-changes the plan. Publish only the approved plan at the repository's preferred
-path, defaulting to `docs/execplans/issue-<number>.md`. Use one branch per
-issue, look for an existing planning PR before creating one, and reply with its
-link. If write access is unavailable, retain the draft and explain the missing
-permission. No action merges the PR or starts code changes. Retain the plan
-until handoff, then release the clean worktree.
+The check is a domain function over the stored revision, the posted comments,
+and the approval. It alone can produce an `ApprovedPlan`, which holds the plan
+text, revision, path, and base commit. `PlanningPullRequests` accepts no other
+type. Run the check again at publication and never load an `ApprovedPlan` from
+storage. No caller can then hand the port a stale or unapproved draft.
+
+On publication, ask `Workspaces` what changed since the base. The domain judges
+whether the drift is relevant and pauses for review if it changes the plan.
+Publish only the approved plan at the repository's preferred path, defaulting to
+`docs/execplans/issue-<number>.md`. Use one branch per issue, look for an
+existing planning PR before creating one, and reply with its link. The GitHub
+adapter works from the `ApprovedPlan` alone and needs no access to the
+worktree. If write access is unavailable, retain the draft and explain the
+missing permission. No action merges the PR or starts code changes. Retain the
+plan until handoff, then release the clean worktree.
 
 ## 6. Verification and operation
 
 Run the service under systemd with a persistent state directory. Configure the
 Crystal origin, certificate, key and webhook secret, the maintainer and
 repository allowlists, the GitHub App, skills, and Codex profile separately
-from checkout content. Set finite disk, input, output, and turn budgets. Stop
-accepting new work if durable storage runs out. On shutdown, finish or roll
-back the intake transaction and record interrupted work.
+from checkout content. Only the composition root reads this configuration. It
+validates every value before intake starts and gives each adapter its own
+credentials and no others. Set finite disk, input, output, and turn budgets.
+Stop accepting new work if durable storage runs out. On shutdown, finish or
+roll back the intake transaction and record interrupted work.
 
 Expose the last receipt time, pending count, oldest request age, and failed
 stage through structured logs. An unanswered planning question consumes no
@@ -225,11 +341,23 @@ worker and counts as waiting for the maintainer. For an outage before Crystal
 accepted a delivery, use GitHub's delivery history to request redelivery.[^7]
 Replaying Crystal alone cannot recover such an event.
 
-Use a fake relay, scripted Codex process, and recording GitHub adapter for
-deterministic tests. Exercise these cases before a controlled pilot.
+Test each layer at its own boundary.
+
+| Layer       | Test with                                                                   | Establishes                                                              |
+| ----------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Domain      | Values only, with no fakes.                                                 | Authorization, grammar, approval, plan acceptance, and skill selection.  |
+| Application | In-memory ports that can fail at each call.                                 | Ordering, retry, holds, and what remains stored after a partial failure. |
+| Adapters    | A temporary SQLite file or repository, a fake relay, or a scripted process. | Translation, limits, atomicity, and the three failure classes.           |
+| Service     | The binary with a fake relay, scripted Codex, and a recording GitHub.       | Wiring, restart, and shutdown.                                           |
+
+_Table 6: Tests at each layer._
+
+Run one shared contract suite against both the in-memory storage ports and the
+SQLite adapter. Otherwise the application tests could rely on behaviour that
+SQLite lacks. Exercise these cases before a controlled pilot.
 
 - Split a large data line across reads. Check heartbeats, silence,
-  supersession, rejection, lost acknowledgement, and all results in table 1.
+  supersession, rejection, lost acknowledgement, and all results in table 4.
   Use Crystal's example for framing and a separately signed mention fixture for
   authorization. The supplied example is a `check_run`.[^8]
 - Kill the consumer on both sides of commit and replay both kinds of
@@ -239,8 +367,9 @@ deterministic tests. Exercise these cases before a controlled pilot.
   Check thread identity, recovery disclosure, and the revised plan. Confirm
   that comments from other authors appear only as context.
 - Lose a publication response. Check the bot marker, original revision, and
-  absence of a second turn. Try stale approval and an unrelated file change.
-  Neither may produce a PR.
+  absence of a second turn. Leave the outcome uncertain and check that only the
+  operator command clears the hold. Try stale approval and an unrelated file
+  change. Neither may produce a PR.
 - Repeat the [README exchange](../README.md) on a test repository with a
   real Crystal stream and the installed Astra profile. Have an independent
   reviewer apply the [handoff test](terms-of-reference.md#7-success-criteria).

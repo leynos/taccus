@@ -20,11 +20,15 @@ Can a verified mention produce a specific question while other deliveries keep
 moving? This establishes the request boundary for follow-ups.
 
 - [ ] 1.1.1. Accept a signed mention into the local inbox.
-  - See [technical design](taccus-design.md) §§2–3 and §6.
+  - See [technical design](taccus-design.md) §§2–3 and §6, and
+    [ADR 0001](adrs/adr-0001-core-package-and-ports.md).
   - Success: replay across a restart leaves one request. Ignored comments
-    advance the stream. A failed commit sends no acknowledgement.
+    advance the stream. A failed commit sends no acknowledgement. The core
+    package passes its admission tests without SQLite or a relay, and the
+    gates reject a direct filesystem, network, process, or environment call
+    added to it.
 - [ ] 1.1.2. Run Astra with the issue, checkout, and applicable skills.
-  - Requires 1.1.1. See [technical design](taccus-design.md) §§4–6.
+  - Requires 1.1.1. See [technical design](taccus-design.md) §2 and §§4–6.
   - Success: the bot posts a repository-specific question and recommendation.
     A second delivery clears Crystal while the first turn runs.
 
@@ -42,9 +46,10 @@ Does the plan alone preserve the decision? The handoff test determines whether
 the pilot is complete.
 
 - [ ] 2.1.1. Resume the issue's thread and publish the revised draft.
-  - Requires 1.1.2. See [technical design](taccus-design.md) §§4–6.
+  - Requires 1.1.2. See [technical design](taccus-design.md) §2 and §§4–6.
   - Success: the [example](../README.md) survives a restart and a second
-    issue. Losing a reply acknowledgement triggers no extra model turn.
+    issue. Losing a reply acknowledgement triggers no extra model turn. The
+    operator can retry or abandon a held turn without editing the database.
 - [ ] 2.1.2. Open a planning pull request on explicit instruction.
   - Requires 2.1.1. See [technical design](taccus-design.md) §§5–6.
   - Success: a fresh reviewer can verify the agreed failure case from the
