@@ -1,7 +1,14 @@
 # Documentation contents
 
-[Documentation contents](contents.md) is the index for the generated project's
-documentation set.
+[Documentation contents](contents.md) indexes the Taccus documentation.
+
+## Planning and design
+
+- [Terms of reference](terms-of-reference.md) define the planning problem,
+  scope, and success criteria.
+- [Technical design](taccus-design.md) describes how a mention becomes a
+  reviewed execution plan.
+- [Roadmap](roadmap.md) sequences the work and its acceptance checks.
 
 ## Project guides
 

@@ -1,0 +1,57 @@
+# Taccus roadmap
+
+The [terms of reference](terms-of-reference.md) set three goals. This
+roadmap follows Goals, Ideas, Steps, and Tasks (GIST). Each phase tests
+one idea, each step answers a question, and each task has an observable
+result. The [technical design](taccus-design.md) defines the proposed
+behaviour. The sequence makes no date commitments.
+
+## 1. Answer a planning request (G1)
+
+Idea: a maintainer can resolve a real ambiguity without leaving the issue.
+
+Start with one repository and one worker. The first reply exercises the
+whole route from [Crystal](https://github.com/leynos/crystal/pull/7)
+to the maintainer.
+
+### 1.1. Get a useful answer on the original issue
+
+Can a verified mention produce a specific question while other deliveries
+keep moving? This establishes the request boundary for follow-ups.
+
+- [ ] 1.1.1. Accept a signed mention into the local inbox.
+  - See [technical design](taccus-design.md) §§2–3 and §6.
+  - Success: replay across a restart leaves one request. Ignored comments
+    advance the stream. A failed commit sends no acknowledgement.
+- [ ] 1.1.2. Run Astra with the issue, checkout, and applicable skills.
+  - Requires 1.1.1. See [technical design](taccus-design.md) §§4–6.
+  - Success: the bot posts a repository-specific question and recommendation.
+    A second delivery clears Crystal while the first turn runs.
+
+## 2. Revise and hand off the plan (G2, G3)
+
+Idea: an answer after a restart can change the plan without the maintainer
+repeating the original request.
+
+Use the first question to prove continuity, then test the result with a
+reviewer who has no access to Codex history.
+
+### 2.1. Carry a decision through to review
+
+Does the plan alone preserve the decision? The handoff test determines
+whether the pilot is complete.
+
+- [ ] 2.1.1. Resume the issue's thread and publish the revised draft.
+  - Requires 1.1.2. See [technical design](taccus-design.md) §§4–6.
+  - Success: the [example](../README.md) survives a restart and a second
+    issue. Losing a reply acknowledgement triggers no extra model turn.
+- [ ] 2.1.2. Open a planning pull request on explicit instruction.
+  - Requires 2.1.1. See [technical design](taccus-design.md) §§5–6.
+  - Success: a fresh reviewer can verify the agreed failure case from the
+    plan alone. Stale approval and unrelated edits both block publication.
+
+## 3. Deferred extensions
+
+Idea: the pilot may be sufficient with one worker. No further work is
+scheduled. Revisit [technical design](taccus-design.md) §6 only if queue
+age shows that unrelated requests routinely delay planning.
