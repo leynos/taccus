@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed.
+Accepted on 2026-12-23. The core owns a turn-level `AgentPort`. The `acpsdk`
+engine implements it first and `magitek` follows.
 
 ## Date
 
@@ -56,7 +57,7 @@ adapter. Failure classes keep the meaning that Youxia and Magitek give them.
 
 _Table 1: Comparison of ways to control the agent._
 
-## Decision outcome / proposed direction
+## Decision outcome
 
 Adopt option C. The core owns `AgentPort`, with one operation to open a session
 and one to run a turn. The [technical design][design] §4.2 states its contract.
@@ -118,6 +119,8 @@ The [roadmap](../roadmap.md) assigns these to tasks 1.1.2, 1.1.3, and 3.1.1.
   separate the closing reply from earlier commentary.
 
 ## Outstanding decisions
+
+Roadmap task 1.1.3 settles both of these on rohga.
 
 - Confirm with the installed `codex-acp` how to identify the closing reply. If
   the stream does not settle it, have the agent write its reply to the staging

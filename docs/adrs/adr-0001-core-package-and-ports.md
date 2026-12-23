@@ -90,6 +90,14 @@ variables, and the system clock. Give `taccus-core` its own `clippy.toml` that
 disallows them. Clippy reads one configuration file per package, so copy the
 root settings into it.
 
+Whitaker plans a lint, `arch_hexagonal_layer_boundary`, that forbids chosen
+imports between directories.[^1] It absorbs the `syn`-based checker that
+Wildside carries. Taccus already runs Whitaker in `make lint`, so wait for that
+lint and do not copy the Wildside checker here. To prepare, give each adapter
+its own directory directly under `src/`. The lint infers a layer from that
+path, so it can then forbid each adapter from importing the others. Review
+covers the rule until then.
+
 The package split governs imports.
 [ADR 0003](adr-0003-flow-checks-with-paralegal.md) covers where data may flow.
 
@@ -114,8 +122,9 @@ The package split governs imports.
 
 ## Known risks and limitations
 
-- Review must still catch one adapter importing another. If that happens in
-  practice, reconsider option C for the adapters concerned.
+- Review must catch one adapter importing another until Whitaker's lint is
+  available. If that happens often in the meantime, reconsider option C for the
+  adapters concerned.
 - The in-memory ports can drift from SQLite. The shared contract suite in the
   [technical design](../taccus-design.md#6-verification-and-operation) guards
   against this.
@@ -124,3 +133,8 @@ The package split governs imports.
 ## Outstanding decisions
 
 - The maintainer has yet to accept the package split.
+
+[^1]: Whitaker,
+      [roadmap task 12.2.1](https://github.com/leynos/whitaker/blob/4f1f8ceb4ad5f2e4ba1805bf2a175771f2999847/docs/roadmap.md)
+      and
+      [lint design §4.3.5](https://github.com/leynos/whitaker/blob/4f1f8ceb4ad5f2e4ba1805bf2a175771f2999847/docs/whitaker-and-cargo-compile-hygiene-technical-design.md).

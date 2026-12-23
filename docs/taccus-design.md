@@ -5,11 +5,10 @@ agent on rohga. The [terms of reference](terms-of-reference.md) govern scope.
 Crystal's draft OpenAPI contract governs the wire format.[^1]
 [Architecture Decision Record (ADR) 0001](adrs/adr-0001-core-package-and-ports.md)
 proposes the boundary between policy and infrastructure.
-[ADR 0002](adrs/adr-0002-agent-port-and-engines.md) proposes how Taccus
-controls its planning agent.
-[ADR 0003](adrs/adr-0003-flow-checks-with-paralegal.md) proposes how to check
-where sensitive data flows. This proposal describes the first deployment. The
-current binary only prints a greeting.
+[ADR 0002](adrs/adr-0002-agent-port-and-engines.md) records how Taccus controls
+its planning agent. [ADR 0003](adrs/adr-0003-flow-checks-with-paralegal.md)
+proposes how to check where sensitive data flows. This proposal describes the
+first deployment. The current binary only prints a greeting.
 
 ## 1. Design goal
 

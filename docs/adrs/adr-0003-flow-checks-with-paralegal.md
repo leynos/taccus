@@ -50,15 +50,15 @@ rule such as "authorize before enqueueing" could give wrong answers.
 
 Give each mechanism the rules that it can check reliably.
 
-| Rule                                                    | Mechanism                   |
-| ------------------------------------------------------- | --------------------------- |
-| The core imports no client                              | Package split (ADR 0001)    |
-| The core makes no direct system call                    | Clippy (ADR 0001)           |
-| Only an approved plan reaches a pull request            | The `ApprovedPlan` type     |
-| A session is saved before its prompt, and similar order | Application tests           |
-| No adapter calls another                                | Review                      |
-| Credentials and issue text reach only permitted places  | Paralegal                   |
-| Background text never becomes an instruction            | Paralegal, behind the types |
+| Rule                                                    | Mechanism                        |
+| ------------------------------------------------------- | -------------------------------- |
+| The core imports no client                              | Package split (ADR 0001)         |
+| The core makes no direct system call                    | Clippy (ADR 0001)                |
+| Only an approved plan reaches a pull request            | The `ApprovedPlan` type          |
+| A session is saved before its prompt, and similar order | Application tests                |
+| No adapter imports another                              | Review, then Whitaker (ADR 0001) |
+| Credentials and issue text reach only permitted places  | Paralegal                        |
+| Background text never becomes an instruction            | Paralegal, behind the types      |
 
 _Table 1: Which mechanism enforces each rule._
 

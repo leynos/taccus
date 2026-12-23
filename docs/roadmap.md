@@ -36,7 +36,9 @@ moving? This establishes the request boundary for follow-ups.
 - [ ] 1.1.3. Run Astra with the issue, checkout, and applicable skills.
   - Requires 1.1.2. See [technical design](taccus-design.md) §2 and §§4–6.
   - Success: the bot posts a repository-specific question and recommendation.
-    A second delivery clears Crystal while the first turn runs.
+    A second delivery clears Crystal while the first turn runs. The two checks
+    left open in [ADR 0002](adrs/adr-0002-agent-port-and-engines.md) are
+    settled.
 
 ### 1.2. Check where sensitive data flows
 
@@ -80,13 +82,13 @@ the pilot is complete.
   - Success: a fresh reviewer can verify the agreed failure case from the
     plan alone. Stale approval and unrelated edits both block publication.
 
-## 3. Replace the provisional engine (G2)
+## 3. Replace provisional parts (G2)
 
-Idea: a bounded ACP host can replace the SDK without changing how planning
-works.
+Idea: shared df12 tools can replace the pilot's stopgaps without changing how
+planning works.
 
-The pilot does not wait for this phase. It tests the agent port against a
-second real implementation.
+The pilot does not wait for this phase. Each step starts when its upstream
+project delivers.
 
 ### 3.1. Qualify Magitek behind the agent port
 
@@ -99,6 +101,16 @@ The answer shows whether the port isolates the agent.
   - Success: `magitek` passes the contract suite that `acpsdk` passes. A
     session opened under `acpsdk` continues under `magitek` after a restart.
     The change touches no file in the core package.
+
+### 3.2. Enforce adapter isolation with Whitaker
+
+Can a shared lint take over a rule that review has enforced so far?
+
+- [ ] 3.2.1. Turn on `arch_hexagonal_layer_boundary`.
+  - Requires 1.1.3 and depends on Whitaker 12.2.1. See
+    [ADR 0001](adrs/adr-0001-core-package-and-ports.md).
+  - Success: `make lint` rejects a deliberate import of one adapter by another
+    and passes on the existing code.
 
 ## 4. Deferred extensions
 
