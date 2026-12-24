@@ -310,16 +310,20 @@ a question waits. Every engine follows these rules.
 A process module inside the agent adapter owns the child and gives the engine
 its byte streams. Both engines share it, and neither starts a process itself.
 Run the child in a read-restricted sandbox. Start it in a new mount and user
-namespace whose filesystem view contains only the worktree, the staging
-directory, the installed skills, Codex state, and the runtime it needs. Do not
-mount the service's state directory, configuration, Crystal certificate and
-key, webhook secret, or GitHub App key, so the child cannot read them. Give the
-child a scrubbed environment built from an explicit allowlist. It excludes
-those credentials, the SQLite path, and the service's systemd credentials, and
-sets only the values Codex needs, including its own model credential. The Codex
-permission profile enforces the child's read and write limits independently.
-Test the denial from inside a turn by attempting to read each service
-credential path and environment variable.
+namespace whose filesystem view contains the worktree, the staging directory,
+the installed skills, the permitted research checkouts from §4.1, the
+worktree's Git data, Codex state, and the runtime it needs. Mount the research
+checkouts and the worktree's Git data read-only, so the agent can inspect them
+and run Git commands in a linked worktree. Do not mount the service's state
+directory, configuration, Crystal certificate and key, webhook secret, or
+GitHub App key, so the child cannot read them. Before adding a research
+checkout, confirm that its Git remote URLs and `.git/config` contain no
+credentials. Give the child a scrubbed environment built from an explicit
+allowlist. It excludes those credentials, the SQLite path, and the service's
+systemd credentials, and sets only the values Codex needs, including its own
+model credential. The Codex permission profile enforces the child's read and
+write limits independently. Test the denial from inside a turn by attempting to
+read each service credential path and environment variable.
 
 The composition root selects the engine from configuration. A change takes
 effect at the next turn and never during a running or held one. Record the
