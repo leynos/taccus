@@ -81,10 +81,12 @@ the pilot is complete.
   - Success: the [example](../README.md) survives a restart and a second
     issue. Losing a reply acknowledgement triggers no extra model turn. The
     operator can retry or abandon a held turn without editing the database.
-- [ ] 2.1.2. Open a planning pull request on explicit instruction.
+- [ ] 2.1.2. Publish an approved plan to a planning pull request.
   - Requires 2.1.1. See [technical design](taccus-design.md) §§5–6.
   - Success: a fresh reviewer can verify the agreed failure case from the
-    plan alone. Stale approval and unrelated edits both block publication.
+    plan alone. Stale approval and unrelated edits both block publication. A
+    second publication updates the existing branch and PR with the approved
+    revision, and an uncertain write is reconciled before success is reported.
 
 ## 3. Replace provisional parts (G2)
 

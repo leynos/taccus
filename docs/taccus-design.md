@@ -99,18 +99,18 @@ the adapter really committed before it reported success.
 
 The core defines each port in its own vocabulary. An adapter implements it.
 
-| Port                   | Promise to the core                                                                                                                                                                                     | Adapter                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `IntakeLedger`         | Record a receipt, its disposition, and any new request as one atomic operation. Report a known receipt or an existing request.                                                                          | SQLite                  |
-| `Conversations`        | Load a conversation and claim its next request. Save an agent session or approval. Commit a turn's revision, reply parts, and request state as one atomic operation. Pause, hold, or release a request. | SQLite                  |
-| `Outbox`               | Return the next pending reply part. Record it as posted or held. Release or abandon a held part.                                                                                                        | SQLite                  |
-| `IssueDiscussion`      | Return the issue body and the comments through a given comment, each with its author.                                                                                                                   | GitHub                  |
-| `ReplyChannel`         | Post one part with its marker. Find an earlier post by marker.                                                                                                                                          | GitHub                  |
-| `PlanningPullRequests` | Create or find the issue's planning pull request from an approved plan.                                                                                                                                 | GitHub                  |
-| `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                               | Git, files              |
-| `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                            | Skill files and mapping |
-| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in a `SavedSession` within a budget and return one outcome (§4.2).                                                               | ACP engine              |
-| `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                            | System clock            |
+| Port                   | Promise to the core                                                                                                                                                                                         | Adapter                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `IntakeLedger`         | Record a receipt, its disposition, and any new request as one atomic operation. Report a known receipt or an existing request.                                                                              | SQLite                  |
+| `Conversations`        | Load a conversation and claim its next request. Save an agent session or approval. Commit a turn's revision, reply parts, and request state as one atomic operation. Pause, hold, or release a request.     | SQLite                  |
+| `Outbox`               | Return the next pending reply part. Record it as posted or held. Release or abandon a held part.                                                                                                            | SQLite                  |
+| `IssueDiscussion`      | Return the issue body and the comments through a given comment, each with its author.                                                                                                                       | GitHub                  |
+| `ReplyChannel`         | Post one part with its marker. Find an earlier post by marker.                                                                                                                                              | GitHub                  |
+| `PlanningPullRequests` | Publish an approved plan to the issue's planning branch and pull request, writing the approved revision when creating or updating them. Return the PR link and reconcile a repeat after an uncertain write. | GitHub                  |
+| `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                                   | Git, files              |
+| `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                                | Skill files and mapping |
+| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in a `SavedSession` within a budget and return one outcome (§4.2).                                                                   | ACP engine              |
+| `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                                | System clock            |
 
 _Table 3: Ports that the core requires._
 
@@ -237,11 +237,13 @@ cleanup. Never log raw issue text or the encoded event.
 ### 4.1. Context and skills
 
 On the first turn, prepare an isolated worktree at the repository's current
-default branch tip. Record the commit. Fetch the current issue body and
-paginated comments through the triggering comment. On later turns, refresh the
-issue, include intervening discussion, and check for changes to the base,
-applicable instructions, and documents. Keep later requests queued. Surface
-conflicts with the existing draft before changing its assumptions.
+default branch tip. Record the commit. Authenticate the clone through a
+credential helper or `GIT_ASKPASS` outside the repository, so the worktree's
+remote URLs and `.git/config` contain no credentials. Fetch the current issue
+body and paginated comments through the triggering comment. On later turns,
+refresh the issue, include intervening discussion, and check for changes to the
+base, applicable instructions, and documents. Keep later requests queued.
+Surface conflicts with the existing draft before changing its assumptions.
 
 Give Astra the same repository visibility for research as other agents on
 rohga, subject to the destination's disclosure policy. Separate the verified
@@ -268,7 +270,7 @@ where to obtain this mapping automatically.
 that speaks it. The first engine behind the port is `acpsdk`, which uses the
 official Rust ACP SDK.[^5] A `magitek` engine follows once Magitek has a
 qualified release. ADR 0002 records the choice, which follows Youxia's ACP host
-port.[^9] Neither engine's types appear in the core or in stored records.
+port.[^6] Neither engine's types appear in the core or in stored records.
 
 The port has two operations.
 
@@ -282,9 +284,9 @@ The port has two operations.
    interruption after the prompt may have been sent reports `Uncertain`. A
    failure before that point reports `Unavailable` or `Rejected`.
 
-Codex speaks ACP through the `codex-acp` agent server.[^10] The adapter runs
-one server process for each turn and stops it afterwards, so nothing runs while
-a question waits. Every engine follows these rules.
+Codex speaks ACP through the `codex-acp` agent server.[^7] The adapter runs one
+server process for each turn and stops it afterwards, so nothing runs while a
+question waits. Every engine follows these rules.
 
 - **Continuation.** Use `session/resume` with the stored identifier. If the
   agent does not advertise it, use `session/load`, which replays the
@@ -310,20 +312,28 @@ a question waits. Every engine follows these rules.
 A process module inside the agent adapter owns the child and gives the engine
 its byte streams. Both engines share it, and neither starts a process itself.
 Run the child in a read-restricted sandbox. Start it in a new mount and user
-namespace whose filesystem view contains the worktree, the staging directory,
+namespace. Its filesystem view contains the worktree, the staging directory,
 the installed skills, the permitted research checkouts from §4.1, the
 worktree's Git data, Codex state, and the runtime it needs. Mount the research
 checkouts and the worktree's Git data read-only, so the agent can inspect them
 and run Git commands in a linked worktree. Do not mount the service's state
 directory, configuration, Crystal certificate and key, webhook secret, or
-GitHub App key, so the child cannot read them. Before adding a research
-checkout, confirm that its Git remote URLs and `.git/config` contain no
-credentials. Give the child a scrubbed environment built from an explicit
-allowlist. It excludes those credentials, the SQLite path, and the service's
-systemd credentials, and sets only the values Codex needs, including its own
-model credential. The Codex permission profile enforces the child's read and
-write limits independently. Test the denial from inside a turn by attempting to
-read each service credential path and environment variable.
+GitHub App key, so the child cannot read them. Before mounting the worktree's
+Git data, confirm that its remote URLs and `.git/config` contain no
+credentials, and fail closed if they do. The planning clone authenticates
+through the external helper described in §4.1, using a short-lived installation
+token that the Git adapter holds outside the worktree and never provides to the
+child. Before adding a research checkout, confirm that its Git remote URLs and
+`.git/config` contain no credentials. Give the child a scrubbed environment
+built from an explicit allowlist. It excludes those credentials, the SQLite
+path, and the service's systemd credentials, and sets only the values Codex
+needs, including its own short-lived model credential. Give the child a network
+namespace whose only reachable destination is the configured model endpoint;
+GitHub, the Crystal origin, the local network, and other hosts are unreachable.
+The Codex permission profile enforces the child's read and write limits
+independently. Test the denial from inside a turn by attempting to read each
+service credential path and environment variable, and by attempting to reach
+GitHub and the Crystal origin.
 
 The composition root selects the engine from configuration. A change takes
 effect at the next turn and never during a running or held one. Record the
@@ -365,7 +375,7 @@ separates the two.
 Save the final reply and plan revision before contacting GitHub. The worker
 writes them through `Conversations`. The publisher reads them later through
 `Outbox`, so the two share stored state and never call each other. Post only
-the final response to the originating issue as the installation's bot.[^6] A
+the final response to the originating issue as the installation's bot.[^8] A
 question ends the turn. A draft includes the reviewable plan in the issue,
 split at section boundaries if necessary. The domain splits the reply and gives
 each part a stable marker derived from the request and part number. Keep an
@@ -391,13 +401,17 @@ storage. No caller can then hand the port a stale or unapproved draft.
 
 On publication, ask `Workspaces` what changed since the base. The domain judges
 whether the drift is relevant and pauses for review if it changes the plan.
-Publish only the approved plan at the repository's preferred path, defaulting to
-`docs/execplans/issue-<number>.md`. Use one branch per issue, look for an
-existing planning PR before creating one, and reply with its link. The GitHub
-adapter works from the `ApprovedPlan` alone and needs no access to the
-worktree. If write access is unavailable, retain the draft and explain the
-missing permission. No action merges the PR or starts code changes. Retain the
-plan until handoff, then release the clean worktree.
+Pass the resulting `ApprovedPlan` to `PlanningPullRequests`, which writes only
+the approved plan at the repository's preferred path, defaulting to
+`docs/execplans/issue-<number>.md`, on one branch per issue. It creates the
+branch and planning PR if absent, or updates the branch with the newly approved
+revision when the PR exists. It returns the PR's link, and the core replies
+with it. The GitHub adapter works from the `ApprovedPlan` alone and needs no
+access to the worktree. A repeat after an `Uncertain` write reconciles the
+branch and PR before reporting success; if the outcome remains uncertain, hold
+the publication for the operator. If write access is unavailable, retain the
+draft and explain the missing permission. No action merges the PR or starts
+code changes. Retain the plan until handoff, then release the clean worktree.
 
 ## 6. Verification and operation
 
@@ -415,7 +429,7 @@ interrupted work.
 Expose the last receipt time, pending count, oldest request age, and failed
 stage through structured logs. An unanswered planning question consumes no
 worker and counts as waiting for the maintainer. For an outage before Crystal
-accepted a delivery, use GitHub's delivery history to request redelivery.[^7]
+accepted a delivery, use GitHub's delivery history to request redelivery.[^9]
 Replaying Crystal alone cannot recover such an event.
 
 Test each layer at its own boundary.
@@ -454,7 +468,7 @@ Exercise these cases before a controlled pilot.
 - Split a large data line across reads. Check heartbeats, silence,
   supersession, rejection, lost acknowledgement, and all results in table 4.
   Use Crystal's example for framing and a separately signed mention fixture for
-  authorization. The supplied example is a `check_run`.[^8]
+  authorization. The supplied example is a `check_run`.[^10]
 - Kill the consumer on both sides of commit and replay both kinds of
   duplicate. Assert one request and no acknowledgement before persistence. Hold
   the planner open and verify a second receipt still advances.
@@ -464,10 +478,13 @@ Exercise these cases before a controlled pilot.
 - Script an agent that replays history, omits a capability, reports the wrong
   model, asks for permission, ignores cancellation, and exits after accepting a
   prompt. Check the outcome and what remains stored in each case.
-- Lose a publication response. Check the bot marker, original revision, and
-  absence of a second turn. Leave the outcome uncertain and check that only the
-  operator command clears the hold. Try stale approval and an unrelated file
-  change. Neither may produce a PR.
+- Lose a comment publication response. Check the bot marker, original revision,
+  and absence of a second turn. Leave the outcome uncertain and check that only
+  the operator command clears the hold. Lose a planning pull request response,
+  repeat the publication, and check that the branch and PR reconcile to the
+  approved revision without a second turn. Publish a revised approval and check
+  that the existing branch and PR receive it. Try stale approval and an
+  unrelated file change. Neither may produce a PR.
 - Repeat the [README exchange](../README.md) on a test repository with a
   real Crystal stream and the installed Astra profile. Have an independent
   reviewer apply the [handoff test](terms-of-reference.md#7-success-criteria).
@@ -489,11 +506,11 @@ concurrency. The pilot ends at a reviewed planning PR. The
 [^5]: Agent Client Protocol,
       [session setup](https://agentclientprotocol.com/protocol/v1/session-setup)
       and [Rust SDK](https://github.com/agentclientprotocol/rust-sdk).
-[^6]: GitHub,
-      [issue comments](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment).
-[^7]: GitHub,
-      [failed deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries).
-[^8]: [Crystal example stream](https://github.com/leynos/crystal/blob/15f7998156f8791858c3d8802b95d658939dd9e9/openapi/examples/events.txt).
-[^9]: Youxia,
+[^6]: Youxia,
       [proposed ACP host port contract](https://github.com/leynos/youxia/blob/284127edaf6b78e9db7a504dc4215c7ac5ef016f/docs/contracts/acp-host-port.md).
-[^10]: [`codex-acp` at the reviewed revision](https://github.com/agentclientprotocol/codex-acp/tree/75dccc14b476b955c768450f7e635619d5131bae).
+[^7]: [`codex-acp` at the reviewed revision](https://github.com/agentclientprotocol/codex-acp/tree/75dccc14b476b955c768450f7e635619d5131bae).
+[^8]: GitHub,
+      [issue comments](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment).
+[^9]: GitHub,
+      [failed deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries).
+[^10]: [Crystal example stream](https://github.com/leynos/crystal/blob/15f7998156f8791858c3d8802b95d658939dd9e9/openapi/examples/events.txt).

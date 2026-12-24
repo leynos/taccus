@@ -14,10 +14,12 @@
 - [ADR 0002: Agent port and engines](adrs/adr-0002-agent-port-and-engines.md)
   records one port for the planning agent, with the ACP SDK behind it first and
   Magitek later.
-- [ADR 0003: Flow checks with Paralegal](adrs/adr-0003-flow-checks-with-paralegal.md)
-  records how to catch credentials or issue text reaching the wrong place.
-- [ADR 0004: Single service with SQLite](adrs/adr-0004-single-service-with-sqlite.md)
-  records the single-service, SQLite-backed deployment.
+- [ADR 0003: Flow checks with
+  Paralegal](adrs/adr-0003-flow-checks-with-paralegal.md) records how to catch
+  credentials or issue text reaching the wrong place.
+- [ADR 0004: Single service with
+  SQLite](adrs/adr-0004-single-service-with-sqlite.md) records the
+  single-service, SQLite-backed deployment.
 - [Roadmap](roadmap.md) sequences the work and its acceptance checks.
 
 ## Project guides
