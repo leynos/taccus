@@ -2,12 +2,13 @@
 
 ## Status
 
-Proposed. One Rust service on rohga runs the Crystal consumer, worker, and
-publisher as independent tasks over a local SQLite database.
+Accepted on 2026-12-24. One Rust service on rohga runs the Crystal consumer,
+worker, and publisher as independent tasks over a local SQLite database. The
+queue is an implementation detail of the SQLite adapter.
 
 ## Date
 
-2026-12-23.
+2026-12-24.
 
 ## Context and problem statement
 
@@ -50,24 +51,47 @@ The database holds receipts, requests, conversations, and the reply outbox.
 Each atomic group is one transaction, and tasks hand work to each other through
 stored state.
 
-### Option C: One service with an in-memory queue
+### Option C: One service with a Redis queue
+
+Run one Rust process with a local SQLite database and a Redis queue. This
+rejects the option. With Redis beside SQLite, a receipt and its request can no
+longer commit together, nor can a turn's revision, reply parts, and request
+state. An outbox in SQLite would be needed to feed the queue.
+
+Redis as the only store could commit atomically on one instance with
+`MULTI`/`EXEC` or a Lua script. Durability before acknowledging Crystal would
+require the append-only file with `appendfsync always`; `everysec` can lose
+about a second of writes, including acknowledged receipts. Unique keys and
+conversation queries would have to be built by hand. Either form adds a second
+service to run, secure, and monitor.
+
+Redis's strengths, such as fast blocking hand-off, consumer groups, and sharing
+work between hosts, do not help one worker whose turns are dominated by the
+model. Redelivery of unacknowledged jobs does not suit Taccus, because an
+interrupted turn must be held for the operator. Reconsider Redis if workers are
+needed on several hosts, and compare PostgreSQL first, because it keeps the
+queue and the records in one transaction.
+
+### Option D: One service with an in-memory queue
 
 Keep admitted work in memory until a task takes it. This is the smallest
 deployment, but a restart loses admitted requests and cannot preserve the order
 between persistence and acknowledgement.
 
-| Topic                            | Option A           | Option B        | Option C  |
-| -------------------------------- | ------------------ | --------------- | --------- |
-| Durable across a restart         | Broker             | SQLite          | No        |
-| Receipt and request commit once  | Broker plus outbox | One transaction | No        |
-| Components to deploy and operate | Three plus broker  | One             | One       |
-| Test without infrastructure      | Broker stub        | Storage double  | In-memory |
+| Topic                            | Option A           | Option B        | Option C                       | Option D  |
+| -------------------------------- | ------------------ | --------------- | ------------------------------ | --------- |
+| Durable across a restart         | Broker             | SQLite          | Redis append-only file         | No        |
+| Receipt and request commit once  | Broker plus outbox | One transaction | No, or one store with a script | No        |
+| Components to deploy and operate | Three plus broker  | One             | One plus Redis                 | One       |
+| Test without infrastructure      | Broker stub        | Storage double  | Redis instance                 | In-memory |
 
 _Table 1: Comparison of deployment shapes._
 
-## Decision outcome / proposed direction
+## Decision outcome
 
-Adopt option B. One Rust service on rohga runs three independent tasks:
+Adopt option B. The queue is an implementation detail of the SQLite adapter.
+The core sees only the three storage ports in ADR 0001, and there is no general
+queue port. One Rust service on rohga runs three independent tasks:
 
 - **Crystal consumer.** Opens the outbound mutual Transport Layer Security
   (mTLS) stream, verifies and translates deliveries, admits them through
@@ -104,6 +128,7 @@ held work (§2.2).
 - Non-goals:
   - Support several hosts, workers, or consumers.
   - Replace SQLite with a server database or message broker.
+  - Define a general queue port.
   - Run Codex as a separately managed service.
 
 ## Migration plan
@@ -127,8 +152,3 @@ The [roadmap](../roadmap.md) sequences these tasks.
   it separate from planning worktrees and credentials.
 - One worker can delay a second issue. Measure queue age before adding
   concurrency.
-
-## Outstanding decisions
-
-- Confirm on rohga that one worker meets the pilot's queue-age expectation and
-  that the SQLite state directory fits the operator's backup policy.

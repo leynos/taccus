@@ -35,11 +35,13 @@ moving? This establishes the request boundary for follow-ups.
     suite. It covers a resumed session, a missing session, a cancelled turn,
     and an uncertain one. No ACP or SDK type appears in the core package.
 - [ ] 1.1.3. Run Astra with the issue, checkout, and applicable skills.
-  - Requires 1.1.2. See [technical design](taccus-design.md) §2 and §§4–6.
+  - Requires 1.1.2. See [technical design](taccus-design.md) §2 and §§4–6, and
+    [ADR 0004](adrs/adr-0004-single-service-with-sqlite.md).
   - Success: the bot posts a repository-specific question and recommendation.
     A second delivery clears Crystal while the first turn runs. Codex's own
-    sandbox works inside Taccus's outer mount and user namespace on rohga. The
-    two checks left open in
+    sandbox works inside Taccus's outer mount and user namespace on rohga. One
+    worker meets the pilot's queue-age expectation, and the SQLite state
+    directory fits the operator's backup policy. The two checks left open in
     [ADR 0002](adrs/adr-0002-agent-port-and-engines.md) are settled.
 
 ### 1.2. Check where sensitive data flows
