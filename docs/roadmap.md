@@ -84,9 +84,10 @@ the pilot is complete.
 - [ ] 2.1.2. Publish an approved plan to a planning pull request.
   - Requires 2.1.1. See [technical design](taccus-design.md) §§5–6.
   - Success: a fresh reviewer can verify the agreed failure case from the
-    plan alone. Stale approval and unrelated edits both block publication. A
-    second publication updates the existing branch and PR with the approved
-    revision, and an uncertain write is reconciled before success is reported.
+    plan alone. Stale approval and unrelated edits, including changes on the
+    planning branch beyond the plan path, both block publication. A second
+    publication updates the existing branch and PR with the approved revision,
+    and an uncertain write is reconciled before success is reported.
 
 ## 3. Replace provisional parts (G2)
 
