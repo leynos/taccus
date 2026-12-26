@@ -99,18 +99,18 @@ the adapter really committed before it reported success.
 
 The core defines each port in its own vocabulary. An adapter implements it.
 
-| Port                   | Promise to the core                                                                                                                                                                                                                                                                                                                                                           | Adapter                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `IntakeLedger`         | Record a receipt, its disposition, and any new request as one atomic operation. Report a known receipt or an existing request.                                                                                                                                                                                                                                                | SQLite                  |
-| `Conversations`        | Load a conversation and claim its next request. Save an agent session or approval. Commit a turn's revision, reply parts, and request state as one atomic operation. Pause, hold, or release a request.                                                                                                                                                                       | SQLite                  |
-| `Outbox`               | Return the next pending reply part. Record it as posted or held. Release or abandon a held part.                                                                                                                                                                                                                                                                              | SQLite                  |
-| `IssueDiscussion`      | Return the issue body and the comments through a given comment, each with its author.                                                                                                                                                                                                                                                                                         | GitHub                  |
-| `ReplyChannel`         | Post one part with its marker. Find an earlier post by marker.                                                                                                                                                                                                                                                                                                                | GitHub                  |
-| `PlanningPullRequests` | Describe the issue's planning branch as facts: its head commit and the paths it changed since a base, or that it is absent. Write the approved plan to the issue's branch and PR, conditional on the expected head: create only while absent, or fast-forward. Return the PR link or the current branch facts if the head moved. Reconcile a repeat after an uncertain write. | GitHub                  |
-| `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                                                                                                                                                                                                     | Git, files              |
-| `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                                                                                                                                                                                                  | Skill files and mapping |
-| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in a `SavedSession` within a budget and return one outcome (§4.2).                                                                                                                                                                                                                                     | ACP engine              |
-| `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                                                                                                                                                                                                  | System clock            |
+| Port                   | Promise to the core                                                                                                                                                                                                                                                                                                                                    | Adapter                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `IntakeLedger`         | Record a receipt, its disposition, and any new request as one atomic operation. Report a known receipt or an existing request.                                                                                                                                                                                                                         | SQLite                  |
+| `Conversations`        | Load a conversation and claim its next request. Save an agent session or approval. Commit a turn's revision, reply parts, and request state as one atomic operation. Pause, hold, or release a request.                                                                                                                                                | SQLite                  |
+| `Outbox`               | Return the next pending reply part. Record it as posted or held. Release or abandon a held part.                                                                                                                                                                                                                                                       | SQLite                  |
+| `IssueDiscussion`      | Return the issue body and the comments through a given comment, each with its author.                                                                                                                                                                                                                                                                  | GitHub                  |
+| `ReplyChannel`         | Post one part with its marker. Find an earlier post by marker.                                                                                                                                                                                                                                                                                         | GitHub                  |
+| `PlanningPullRequests` | Describe the issue's planning branch as facts: its head commit and the paths it changed since a base, or that it is absent. Write the approved plan to the issue's branch and PR with a commit and an expected-head ref update. Return the PR link or the current branch facts if the head did not match. Reconcile a repeat after an uncertain write. | GitHub                  |
+| `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                                                                                                                                                                              | Git, files              |
+| `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                                                                                                                                                                           | Skill files and mapping |
+| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in a `SavedSession` within a budget and return one outcome (§4.2).                                                                                                                                                                                                              | ACP engine              |
+| `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                                                                                                                                                                           | System clock            |
 
 _Table 3: Ports that the core requires._
 
@@ -411,21 +411,23 @@ keeps the branch head it checked, or none for a new branch, and calls
 `PlanningPullRequests` selects the branch from the repository ID and issue ID
 in the plan and writes only the approved plan at the repository's preferred
 path, defaulting to `docs/execplans/issue-<number>.md`, on one branch per
-issue. When the expected head is absent, it creates the branch and PR while the
-branch is absent. GitHub refuses that create if the branch appeared in the
-meantime. Otherwise it writes one commit on top of the expected head and
-updates the branch with a non-forced GitHub ref update, which GitHub refuses if
-the branch head has moved. If the branch appeared or the update was refused,
-the adapter writes nothing further and returns the current branch facts. The
-domain repeats the path check against those facts and holds if any other path
-changed or the head keeps moving. The port returns the PR's link, and the core
-replies with it. The GitHub adapter works from the `ApprovedPlan`, the expected
-head, and the branch facts alone and needs no access to the worktree. A repeat
-after an `Uncertain` write reconciles the branch and PR before reporting
-success; if the outcome remains uncertain, hold the publication for the
-operator. If write access is unavailable, retain the draft and explain the
-missing permission. No action merges the PR or starts code changes. Retain the
-plan until handoff, then release the clean worktree.
+issue. It writes the commit first, then moves the branch with GitHub's GraphQL
+`updateRefs` mutation and its `beforeOid` field, which GitHub applies only
+while the ref still points to the expected object ID.[^9] When the expected
+head is absent, `beforeOid` is the all-zero object ID, so the update succeeds
+only while the branch is still absent; otherwise `beforeOid` is the expected
+head. `force` is false, so a rewind to an ancestor also fails the check. If
+GitHub rejects the update because the branch appeared, advanced, or was
+rewound, the adapter writes nothing further to the branch or PR and returns the
+current branch facts. The domain repeats the path check against those facts and
+holds if any other path changed or the head keeps moving. The port returns the
+PR's link, and the core replies with it. The GitHub adapter works from the
+`ApprovedPlan`, the expected head, and the branch facts alone and needs no
+access to the worktree. A repeat after an `Uncertain` write reconciles the
+branch and PR before reporting success; if the outcome remains uncertain, hold
+the publication for the operator. If write access is unavailable, retain the
+draft and explain the missing permission. No action merges the PR or starts
+code changes. Retain the plan until handoff, then release the clean worktree.
 
 ## 6. Verification and operation
 
@@ -443,7 +445,7 @@ interrupted work.
 Expose the last receipt time, pending count, oldest request age, and failed
 stage through structured logs. An unanswered planning question consumes no
 worker and counts as waiting for the maintainer. For an outage before Crystal
-accepted a delivery, use GitHub's delivery history to request redelivery.[^9]
+accepted a delivery, use GitHub's delivery history to request redelivery.[^10]
 Replaying Crystal alone cannot recover such an event.
 
 Test each layer at its own boundary.
@@ -482,7 +484,7 @@ Exercise these cases before a controlled pilot.
 - Split a large data line across reads. Check heartbeats, silence,
   supersession, rejection, lost acknowledgement, and all results in table 4.
   Use Crystal's example for framing and a separately signed mention fixture for
-  authorization. The supplied example is a `check_run`.[^10]
+  authorization. The supplied example is a `check_run`.[^11]
 - Kill the consumer on both sides of commit and replay both kinds of
   duplicate. Assert one request and no acknowledgement before persistence. Hold
   the planner open and verify a second receipt still advances.
@@ -500,11 +502,12 @@ Exercise these cases before a controlled pilot.
   that the existing branch and PR receive it. Put an unrelated commit on the
   planning branch before a second publication and check that the domain holds
   publication and the PR is not updated. Move the planning branch head between
-  the branch check and the write and check that the port writes nothing, the
-  domain repeats the check, and the publication is held when another path
-  changed. Publish from two issues with the same plan path and check that each
-  targets its own issue's branch. Try stale approval and an unrelated file
-  change. Neither may produce a PR.
+  the branch check and the write, both by a concurrent advance and by a rewind
+  to an ancestor, and check that the port writes nothing, the domain repeats
+  the check, and the publication is held when another path changed. Publish
+  from two issues with the same plan path and check that each targets its own
+  issue's branch. Try stale approval and an unrelated file change. Neither may
+  produce a PR.
 - Repeat the [README exchange](../README.md) on a test repository with a
   real Crystal stream and the installed Astra profile. Have an independent
   reviewer apply the [handoff test](terms-of-reference.md#7-success-criteria).
@@ -532,5 +535,7 @@ concurrency. The pilot ends at a reviewed planning PR. The
 [^8]: GitHub,
       [issue comments](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment).
 [^9]: GitHub,
+      [`updateRefs` mutation](https://docs.github.com/en/graphql/reference/mutations#updaterefs).
+[^10]: GitHub,
       [failed deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries).
-[^10]: [Crystal example stream](https://github.com/leynos/crystal/blob/15f7998156f8791858c3d8802b95d658939dd9e9/openapi/examples/events.txt).
+[^11]: [Crystal example stream](https://github.com/leynos/crystal/blob/15f7998156f8791858c3d8802b95d658939dd9e9/openapi/examples/events.txt).
