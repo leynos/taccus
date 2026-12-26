@@ -99,18 +99,18 @@ the adapter really committed before it reported success.
 
 The core defines each port in its own vocabulary. An adapter implements it.
 
-| Port                   | Promise to the core                                                                                                                                                                                                                                                       | Adapter                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `IntakeLedger`         | Record a receipt, its disposition, and any new request as one atomic operation. Report a known receipt or an existing request.                                                                                                                                            | SQLite                  |
-| `Conversations`        | Load a conversation and claim its next request. Save an agent session or approval. Commit a turn's revision, reply parts, and request state as one atomic operation. Pause, hold, or release a request.                                                                   | SQLite                  |
-| `Outbox`               | Return the next pending reply part. Record it as posted or held. Release or abandon a held part.                                                                                                                                                                          | SQLite                  |
-| `IssueDiscussion`      | Return the issue body and the comments through a given comment, each with its author.                                                                                                                                                                                     | GitHub                  |
-| `ReplyChannel`         | Post one part with its marker. Find an earlier post by marker.                                                                                                                                                                                                            | GitHub                  |
-| `PlanningPullRequests` | Publish an approved plan to the issue's planning branch and pull request, creating or updating them with the approved revision. Hold an update when the branch changed any other path since the base. Return the PR link and reconcile a repeat after an uncertain write. | GitHub                  |
-| `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                                                                                                 | Git, files              |
-| `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                                                                                              | Skill files and mapping |
-| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in a `SavedSession` within a budget and return one outcome (§4.2).                                                                                                                                 | ACP engine              |
-| `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                                                                                              | System clock            |
+| Port                   | Promise to the core                                                                                                                                                                                                                                                                                                                                                           | Adapter                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `IntakeLedger`         | Record a receipt, its disposition, and any new request as one atomic operation. Report a known receipt or an existing request.                                                                                                                                                                                                                                                | SQLite                  |
+| `Conversations`        | Load a conversation and claim its next request. Save an agent session or approval. Commit a turn's revision, reply parts, and request state as one atomic operation. Pause, hold, or release a request.                                                                                                                                                                       | SQLite                  |
+| `Outbox`               | Return the next pending reply part. Record it as posted or held. Release or abandon a held part.                                                                                                                                                                                                                                                                              | SQLite                  |
+| `IssueDiscussion`      | Return the issue body and the comments through a given comment, each with its author.                                                                                                                                                                                                                                                                                         | GitHub                  |
+| `ReplyChannel`         | Post one part with its marker. Find an earlier post by marker.                                                                                                                                                                                                                                                                                                                | GitHub                  |
+| `PlanningPullRequests` | Describe the issue's planning branch as facts: its head commit and the paths it changed since a base, or that it is absent. Write the approved plan to the issue's branch and PR, conditional on the expected head: create only while absent, or fast-forward. Return the PR link or the current branch facts if the head moved. Reconcile a repeat after an uncertain write. | GitHub                  |
+| `Workspaces`           | Prepare a worktree and record its base. Describe base changes and staged output as facts. Install an accepted plan. Release the worktree.                                                                                                                                                                                                                                     | Git, files              |
+| `SkillCatalogue`       | Return a repository's ecosystems, each ecosystem's skill set, and the installed skill names.                                                                                                                                                                                                                                                                                  | Skill files and mapping |
+| `AgentPort`            | Open a new or existing session and return its identifier. Run one turn in a `SavedSession` within a budget and return one outcome (§4.2).                                                                                                                                                                                                                                     | ACP engine              |
+| `Clock`                | Return the current time for stored timestamps and queue age.                                                                                                                                                                                                                                                                                                                  | System clock            |
 
 _Table 3: Ports that the core requires._
 
@@ -394,27 +394,38 @@ the approval and that no revision intervened. Report ambiguous intent as a
 question. Free-form planning discussion remains available.
 
 The check is a domain function over the stored revision, the posted comments,
-and the approval. It alone can produce an `ApprovedPlan`, which holds the plan
-text, revision, path, and base commit. `PlanningPullRequests` accepts no other
-type. Run the check again at publication and never load an `ApprovedPlan` from
-storage. No caller can then hand the port a stale or unapproved draft.
+and the approval. It alone can produce an `ApprovedPlan`, which holds the
+repository ID, issue ID, plan text, revision, path, and base commit. Run the
+check again at publication and never load an `ApprovedPlan` from storage. No
+caller can then hand the port a stale or unapproved draft.
 
-On publication, ask `Workspaces` what changed since the base. The domain judges
-whether the drift is relevant and pauses for review if it changes the plan.
-Pass the resulting `ApprovedPlan` to `PlanningPullRequests`, which writes only
-the approved plan at the repository's preferred path, defaulting to
-`docs/execplans/issue-<number>.md`, on one branch per issue. It creates the
-branch and planning PR if absent, or updates the branch with the newly approved
-revision when the PR exists. Before updating an existing branch, it compares
-every path changed on that branch since the recorded base with the approved
-plan path, and holds the publication for the operator if any other path
-changed. It returns the PR's link, and the core replies with it. The GitHub
-adapter works from the `ApprovedPlan` alone and needs no access to the
-worktree. A repeat after an `Uncertain` write reconciles the branch and PR
-before reporting success; if the outcome remains uncertain, hold the
-publication for the operator. If write access is unavailable, retain the draft
-and explain the missing permission. No action merges the PR or starts code
-changes. Retain the plan until handoff, then release the clean worktree.
+On publication, ask `Workspaces` what changed in the worktree since the base,
+and ask `PlanningPullRequests` to describe the issue's planning branch: its
+head commit and the paths it changed since the base, or that it is absent. The
+domain alone decides what blocks publication. If local drift changes the plan,
+pause for review. If the branch exists and any path other than the approved
+plan path changed, hold the publication for the operator. Otherwise the domain
+keeps the branch head it checked, or none for a new branch, and calls
+`PlanningPullRequests` with the `ApprovedPlan` and that expected head.
+
+`PlanningPullRequests` selects the branch from the repository ID and issue ID
+in the plan and writes only the approved plan at the repository's preferred
+path, defaulting to `docs/execplans/issue-<number>.md`, on one branch per
+issue. When the expected head is absent, it creates the branch and PR while the
+branch is absent. GitHub refuses that create if the branch appeared in the
+meantime. Otherwise it writes one commit on top of the expected head and
+updates the branch with a non-forced GitHub ref update, which GitHub refuses if
+the branch head has moved. If the branch appeared or the update was refused,
+the adapter writes nothing further and returns the current branch facts. The
+domain repeats the path check against those facts and holds if any other path
+changed or the head keeps moving. The port returns the PR's link, and the core
+replies with it. The GitHub adapter works from the `ApprovedPlan`, the expected
+head, and the branch facts alone and needs no access to the worktree. A repeat
+after an `Uncertain` write reconciles the branch and PR before reporting
+success; if the outcome remains uncertain, hold the publication for the
+operator. If write access is unavailable, retain the draft and explain the
+missing permission. No action merges the PR or starts code changes. Retain the
+plan until handoff, then release the clean worktree.
 
 ## 6. Verification and operation
 
@@ -487,8 +498,12 @@ Exercise these cases before a controlled pilot.
   repeat the publication, and check that the branch and PR reconcile to the
   approved revision without a second turn. Publish a revised approval and check
   that the existing branch and PR receive it. Put an unrelated commit on the
-  planning branch before a second publication and check that the PR is not
-  updated and the publication is held. Try stale approval and an unrelated file
+  planning branch before a second publication and check that the domain holds
+  publication and the PR is not updated. Move the planning branch head between
+  the branch check and the write and check that the port writes nothing, the
+  domain repeats the check, and the publication is held when another path
+  changed. Publish from two issues with the same plan path and check that each
+  targets its own issue's branch. Try stale approval and an unrelated file
   change. Neither may produce a PR.
 - Repeat the [README exchange](../README.md) on a test repository with a
   real Crystal stream and the installed Astra profile. Have an independent

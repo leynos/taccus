@@ -85,9 +85,11 @@ the pilot is complete.
   - Requires 2.1.1. See [technical design](taccus-design.md) §§5–6.
   - Success: a fresh reviewer can verify the agreed failure case from the
     plan alone. Stale approval and unrelated edits, including changes on the
-    planning branch beyond the plan path, both block publication. A second
-    publication updates the existing branch and PR with the approved revision,
-    and an uncertain write is reconciled before success is reported.
+    planning branch beyond the plan path, both block publication. The domain
+    decides both checks, and an update is conditional on the branch head it
+    checked. A second publication updates the existing branch and PR with the
+    approved revision, and an uncertain write is reconciled before success is
+    reported.
 
 ## 3. Replace provisional parts (G2)
 
