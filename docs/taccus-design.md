@@ -403,10 +403,12 @@ On publication, ask `Workspaces` what changed in the worktree since the base,
 and ask `PlanningPullRequests` to describe the issue's planning branch: its
 head commit and the paths it changed since the base, or that it is absent. The
 domain alone decides what blocks publication. If local drift changes the plan,
-pause for review. If the branch exists and any path other than the approved
-plan path changed, hold the publication for the operator. Otherwise the domain
-keeps the branch head it checked, or none for a new branch, and calls
-`PlanningPullRequests` with the `ApprovedPlan` and that expected head.
+pause for review. If the worktree has an unrelated change outside the plan
+path, hold the publication for the operator. If the branch exists and any path
+other than the approved plan path changed, hold the publication for the
+operator. Otherwise, the domain keeps the branch head it checked, or none for a
+new branch, and calls `PlanningPullRequests` with the `ApprovedPlan` and that
+expected head.
 
 `PlanningPullRequests` selects the branch from the repository ID and issue ID
 in the plan and writes only the approved plan at the repository's preferred
@@ -502,12 +504,12 @@ Exercise these cases before a controlled pilot.
   that the existing branch and PR receive it. Put an unrelated commit on the
   planning branch before a second publication and check that the domain holds
   publication and the PR is not updated. Move the planning branch head between
-  the branch check and the write, both by a concurrent advance and by a rewind
-  to an ancestor, and check that the port writes nothing, the domain repeats
-  the check, and the publication is held when another path changed. Publish
-  from two issues with the same plan path and check that each targets its own
-  issue's branch. Try stale approval and an unrelated file change. Neither may
-  produce a PR.
+  the branch check and the ref update, both by a concurrent advance and by a
+  rewind to an ancestor, and check that neither changes the branch or PR, the
+  domain repeats the check, and the publication is held when another path
+  changed. Publish from two issues with the same plan path and check that each
+  targets its own issue's branch. Try stale approval and an unrelated file
+  change. Neither may produce a PR.
 - Repeat the [README exchange](../README.md) on a test repository with a
   real Crystal stream and the installed Astra profile. Have an independent
   reviewer apply the [handoff test](terms-of-reference.md#7-success-criteria).
@@ -535,7 +537,7 @@ concurrency. The pilot ends at a reviewed planning PR. The
 [^8]: GitHub,
       [issue comments](https://docs.github.com/en/rest/issues/comments#create-an-issue-comment).
 [^9]: GitHub,
-      [`updateRefs` mutation](https://docs.github.com/en/graphql/reference/mutations#updaterefs).
+      [`updateRefs` mutation](https://docs.github.com/en/graphql/reference/git#mutation-updaterefs).
 [^10]: GitHub,
       [failed deliveries](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries).
 [^11]: [Crystal example stream](https://github.com/leynos/crystal/blob/15f7998156f8791858c3d8802b95d658939dd9e9/openapi/examples/events.txt).
