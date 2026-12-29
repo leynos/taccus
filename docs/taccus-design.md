@@ -505,11 +505,12 @@ Exercise these cases before a controlled pilot.
   planning branch before a second publication and check that the domain holds
   publication and the PR is not updated. Move the planning branch head between
   the branch check and the ref update, both by a concurrent advance and by a
-  rewind to an ancestor, and check that neither changes the branch or PR, the
-  domain repeats the check, and the publication is held when another path
-  changed. Publish from two issues with the same plan path and check that each
-  targets its own issue's branch. Try stale approval and an unrelated file
-  change. Neither may produce a PR.
+  rewind to an ancestor. Record the head after the competing move and check
+  that the rejected publication attempt leaves that head and the PR unchanged
+  before the domain repeats the check, and that the publication is held when
+  another path changed. Publish from two issues with the same plan path and
+  check that each targets its own issue's branch. Try stale approval and an
+  unrelated file change. Neither may produce a PR.
 - Repeat the [README exchange](../README.md) on a test repository with a
   real Crystal stream and the installed Astra profile. Have an independent
   reviewer apply the [handoff test](terms-of-reference.md#7-success-criteria).
